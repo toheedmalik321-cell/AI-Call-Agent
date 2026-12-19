@@ -78,17 +78,26 @@ const api = async (method, path, body) => {
 // ==========================================
 
 const makeOutboundCall = async ({ to, from, userId, callId }) => {
+    // Create Call (POST /v2/calls) does NOT accept `custom_headers` - that field
+    // is only valid on call control commands (answer, refer, etc.). Telnyx
+    // echoes `client_state` back on every webhook, so use a base64 JSON blob
+    // to carry our user/call correlation instead.
+    const clientState = Buffer.from(
+        JSON.stringify({
+            userId: String(userId || ""),
+            callId: String(callId || "")
+        }),
+        "utf8"
+    ).toString("base64");
+
     const body = {
         connection_id: getConnectionId(),
         to,
         from,
+        client_state: clientState,
         // We return a small JSON array so the call starts even before events
         webhook_url: getBaseUrl() + "/telnyx/incoming",
-        webhook_url_method: "POST",
-        custom_headers: [
-            { name: "X-User-Id", value: String(userId || "") },
-            { name: "X-Call-Id", value: String(callId || "") }
-        ]
+        webhook_url_method: "POST"
     };
     const json = await api("POST", "/calls", body);
     return (json && json.data) || {};
@@ -210,6 +219,8 @@ const parseWebhook = (body) => {
     const to = payload.to || "";
     const from = payload.from || "";
 
+    // Call Control commands (answer/refer) may still send custom SIP headers.
+    // Keep reading them for backward compatibility.
     let customHeaders = {};
     if (Array.isArray(payload.custom_headers)) {
         payload.custom_headers.forEach((h) => {
@@ -217,7 +228,33 @@ const parseWebhook = (body) => {
         });
     }
 
-    return { eventType, callControlId, callSessionId, callLegId, to, from, customHeaders };
+    // Outbound calls created via POST /v2/calls carry our correlation data in
+    // `client_state` (base64-encoded JSON). Decode defensively - webhooks are
+    // attacker-influenced, so never trust their shape.
+    let clientState = {};
+    if (typeof payload.client_state === "string" && payload.client_state) {
+        try {
+            const decoded = JSON.parse(
+                Buffer.from(payload.client_state, "base64").toString("utf8")
+            );
+            if (decoded && typeof decoded === "object" && !Array.isArray(decoded)) {
+                clientState = decoded;
+            }
+        } catch (err) {
+            clientState = {};
+        }
+    }
+
+    return {
+        eventType,
+        callControlId,
+        callSessionId,
+        callLegId,
+        to,
+        from,
+        clientState,
+        customHeaders
+    };
 };
 
 module.exports = {

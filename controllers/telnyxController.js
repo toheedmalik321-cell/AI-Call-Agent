@@ -93,7 +93,13 @@ const webhook = async (req, res) => {
 
 const onAnswered = async (evt) => {
     try {
-        const userId = evt.customHeaders["X-User-Id"] || evt.customHeaders["X-UserId"] || "";
+        // `client_state` is the supported carrier for Create Call correlation.
+        // Custom headers are kept as a fallback for older/command-based calls.
+        const userId =
+            (evt.clientState && evt.clientState.userId) ||
+            evt.customHeaders["X-User-Id"] ||
+            evt.customHeaders["X-UserId"] ||
+            "";
 
         // Locate the active agent for this user (or the first active agent)
         let agent = null;
