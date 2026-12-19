@@ -140,10 +140,14 @@ const sendHangup = (callControlId) => {
 };
 
 const sendMediaStreamStart = async (callControlId, streamId, wsUrl) => {
-    // Telnyx Call Control action is /actions/streaming_start (not
-    // /actions/media_stream_start). Use stream_url/stream_track field names.
-    // Retry with safe fallbacks so a schema mismatch doesn't silently kill STT.
+    // Telnyx Call Control action is /actions/streaming_start.
+    // Request linear PCM so Gemini STT gets clean audio. Fallback to defaults.
     const attempts = [
+        {
+            stream_url: wsUrl,
+            stream_track: "inbound_track",
+            stream_codec: "L16"
+        },
         {
             stream_url: wsUrl,
             stream_track: "inbound_track"
@@ -151,9 +155,6 @@ const sendMediaStreamStart = async (callControlId, streamId, wsUrl) => {
         {
             stream_url: wsUrl,
             stream_track: "both_tracks"
-        },
-        {
-            stream_url: wsUrl
         }
     ];
 
@@ -161,7 +162,7 @@ const sendMediaStreamStart = async (callControlId, streamId, wsUrl) => {
     for (const body of attempts) {
         try {
             const result = await api("POST", `/calls/${callControlId}/actions/streaming_start`, body);
-            console.log("Telnyx streaming_start ok:", { callControlId, streamId, keys: Object.keys(body) });
+            console.log("Telnyx streaming_start ok:", { callControlId, streamId, body });
             return result;
         } catch (err) {
             lastErr = err;

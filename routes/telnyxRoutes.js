@@ -64,8 +64,30 @@ const attachWebSocket = (server) => {
         let silenceStartedAt = 0;
         let processing = false;
         let ended = false;
+        let mediaFrames = 0;
+        let codec = "l16"; // default assumption; adjusted from media events
 
         console.log("Telnyx media-stream socket connected");
+
+        const MULAW_DECODE = (() => {
+            const t = new Int16Array(256);
+            for (let i = 0; i < 256; i++) {
+                let mu = ~i & 0xff;
+                const sign = mu & 0x80;
+                const exponent = (mu >> 4) & 0x07;
+                const mantissa = mu & 0x0f;
+                let sample = ((mantissa << 3) + 0x84) << exponent;
+                sample -= 0x84;
+                t[i] = sign ? -sample : sample;
+            }
+            return t;
+        })();
+
+        const decodeMuLaw = (buf) => {
+            const out = Buffer.alloc(buf.length * 2);
+            for (let i = 0; i < buf.length; i++) out.writeInt16LE(MULAW_DECODE[buf[i]], i * 2);
+            return out;
+        };
 
         const rms16 = (buf) => {
             if (!buf || buf.length < 2) return 0;
@@ -126,7 +148,7 @@ const attachWebSocket = (server) => {
             const evt = String(event.event || "").toLowerCase();
 
             if (evt === "connected" || evt === "start") {
-                console.log("Telnyx media-stream event:", evt, streamId || "");
+                console.log("Telnyx media-stream event:", evt, streamId || "", "keys=", Object.keys(event));
                 return;
             }
 
@@ -141,21 +163,34 @@ const attachWebSocket = (server) => {
                     (event.audio && event.audio.payload) ||
                     event.payload;
                 if (typeof payload === "string" && payload && ctx) {
-                    const buf = Buffer.from(payload, "base64");
+                    let buf = Buffer.from(payload, "base64");
+                    // Auto-detect codec once: PCMU (mulaw) decodes to sane 16-bit PCM
+                    // levels; mis-decoded mulaw looks like random loud noise.
+                    if (mediaFrames === 0) {
+                        const asPcm = rms16(buf);
+                        const asMu = rms16(decodeMuLaw(buf));
+                        // Heuristic: if treating as PCM is extremely "hot" but mulaw-decoded
+                        // is in normal speech range, it's mulaw.
+                        if (asPcm > 6000 && asMu < 4000) codec = "pcmu";
+                        console.log("Telnyx media first frame:", { codec, asPcm, asMu, bytes: buf.length, mediaKeys: Object.keys(event.media || event.audio || {}) });
+                    }
+                    if (codec === "pcmu") buf = decodeMuLaw(buf);
+                    mediaFrames++;
+
                     chunks.push(buf);
 
-                    // Simple energy-based end-of-turn detection so we don't depend
-                    // on a specific Telnyx VAD event name.
+                    // Simple energy-based end-of-turn detection (works even if VAD
+                    // event names differ). Threshold tuned for decoded 16-bit PCM.
                     const level = rms16(buf);
                     const now = Date.now();
-                    if (level > 250) {
+                    if (level > 500) {
                         lastVoiceAt = now;
                         silenceStartedAt = 0;
                     } else if (lastVoiceAt && !silenceStartedAt) {
                         silenceStartedAt = now;
                     }
 
-                    // ~12s safety cap (8kHz 16-bit PCM ~ 16KB/sec, chunks vary)
+                    // ~12s safety cap
                     const total = chunks.reduce((n, c) => n + c.length, 0);
                     if (total > 192000) {
                         await flushTurn("max-buffer");
@@ -164,7 +199,7 @@ const attachWebSocket = (server) => {
 
                     const speechMs = lastVoiceAt ? (now - lastVoiceAt) : 0;
                     const silenceMs = silenceStartedAt ? (now - silenceStartedAt) : 0;
-                    if (chunks.length >= 8 && lastVoiceAt && silenceMs > 1200 && speechMs > 300) {
+                    if (chunks.length >= 8 && lastVoiceAt && silenceMs > 1200 && speechMs > 350) {
                         await flushTurn("silence");
                     }
                 }
