@@ -9,7 +9,11 @@ const API_BASE = "https://api.telnyx.com/v2";
 
 const getApiKey = () => process.env.TELNYX_API_KEY || "";
 const getConnectionId = () => process.env.TELNYX_CONNECTION_ID || "";
-const getBaseUrl = () => process.env.TELNYX_WEBHOOK_URL || "https://ai-call-agent-qlee.onrender.com";
+const getBaseUrl = () => {
+    const raw = (process.env.TELNYX_WEBHOOK_URL || "https://ai-call-agent-qlee.onrender.com").trim();
+    // Accept either a base URL or a full /telnyx/incoming URL to avoid double-paths.
+    return raw.replace(/\/+$/, "").replace(/\/telnyx\/incoming$/i, "");
+};
 
 const hasTelnyx = () => Boolean(getApiKey() && getConnectionId() && process.env.TELNYX_PHONE_NUMBER);
 
@@ -107,13 +111,28 @@ const makeOutboundCall = async ({ to, from, userId, callId }) => {
 // Call Control commands
 // ==========================================
 
-const sendSpeak = (callControlId, text, voice) => {
-    return api("POST", `/calls/${callControlId}/actions/speak`, {
-        text: String(text || "").substring(0, 400),
-        voice: voice || "female",
-        payload_type: "none",
-        loop: 0
+const sendSpeak = async (callControlId, text, voice) => {
+    const payload = String(text || "").trim().substring(0, 600);
+    if (!payload) return { skipped: true };
+
+    // Telnyx Call Control speak expects `payload` + `payload_type:"text"` and a
+    // valid Telnyx voice id (e.g. Telnyx.NaturalHD.astra). The old
+    // text/voice="female"/payload_type="none" shape produced no audible audio.
+    const body = {
+        payload,
+        payload_type: "text",
+        voice: voice || process.env.TELNYX_TTS_VOICE || "Telnyx.NaturalHD.astra",
+        language: process.env.TELNYX_TTS_LANGUAGE || "en-US",
+        stop: "current"
+    };
+
+    const result = await api("POST", `/calls/${callControlId}/actions/speak`, body);
+    console.log("Telnyx speak sent:", {
+        callControlId,
+        voice: body.voice,
+        chars: payload.length
     });
+    return result;
 };
 
 const sendHangup = (callControlId) => {

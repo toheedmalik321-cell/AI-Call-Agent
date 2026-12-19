@@ -152,8 +152,9 @@ const onAnswered = async (evt) => {
             voice: "female"
         });
 
-        // Speak the greeting (Telnyx accepts "female"/"male" generic voices), then open the media stream for STT
-        await telnyx.sendSpeak(evt.callControlId, greeting, "female");
+        // Speak the greeting, then open the media stream for STT. Speak uses a
+        // valid Telnyx TTS voice id (see services/telnyxService.sendSpeak).
+        await telnyx.sendSpeak(evt.callControlId, greeting);
         await telnyx.sendMediaStreamStart(evt.callControlId, streamId, wsUrl(streamId));
 
     } catch (err) {
@@ -226,7 +227,7 @@ const processTurn = async (text, ctx) => {
                 .then((summary) => Call.findByIdAndUpdate(callId, { callSummary: summary }))
                 .catch((e) => console.error("Telnyx summary error:", e.message));
 
-            await telnyx.sendSpeak(callControlId, goodbye, "female");
+            await telnyx.sendSpeak(callControlId, goodbye);
             setTimeout(() => telnyx.sendHangup(callControlId).catch(() => {}), goodbye.length * 80 + 1500);
 
             activeCalls.delete(streamId);
@@ -245,7 +246,7 @@ const processTurn = async (text, ctx) => {
                 duration
             });
 
-            await telnyx.sendSpeak(callControlId, aiReply, "female");
+            await telnyx.sendSpeak(callControlId, aiReply);
         }
 
     } catch (err) {
