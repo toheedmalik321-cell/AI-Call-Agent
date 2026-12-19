@@ -140,32 +140,35 @@ const sendHangup = (callControlId) => {
 };
 
 const sendMediaStreamStart = async (callControlId, streamId, wsUrl) => {
-    // Start with the safest documented shape. If a field is rejected by Telnyx,
-    // retry with a minimal payload so the call still gets caller audio.
+    // Telnyx Call Control action is /actions/streaming_start (not
+    // /actions/media_stream_start). Use stream_url/stream_track field names.
+    // Retry with safe fallbacks so a schema mismatch doesn't silently kill STT.
     const attempts = [
         {
-            stream_id: streamId,
-            ws_url: wsUrl,
+            stream_url: wsUrl,
             stream_track: "inbound_track"
         },
         {
-            stream_id: streamId,
-            ws_url: wsUrl
+            stream_url: wsUrl,
+            stream_track: "both_tracks"
+        },
+        {
+            stream_url: wsUrl
         }
     ];
 
     let lastErr = null;
     for (const body of attempts) {
         try {
-            const result = await api("POST", `/calls/${callControlId}/actions/media_stream_start`, body);
-            console.log("Telnyx media stream started:", { callControlId, streamId, body });
+            const result = await api("POST", `/calls/${callControlId}/actions/streaming_start`, body);
+            console.log("Telnyx streaming_start ok:", { callControlId, streamId, keys: Object.keys(body) });
             return result;
         } catch (err) {
             lastErr = err;
-            console.error("Telnyx media_stream_start failed:", err.message, "body=", JSON.stringify(body));
+            console.error("Telnyx streaming_start failed:", err.message, "body=", JSON.stringify(body));
         }
     }
-    throw lastErr || new Error("media_stream_start failed");
+    throw lastErr || new Error("streaming_start failed");
 };
 
 const sendMediaStreamStop = (callControlId, streamId) => {
