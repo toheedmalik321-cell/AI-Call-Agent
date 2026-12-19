@@ -66,9 +66,15 @@ const startCall = async (req, res) => {
         // A caller may dial any E.164 number from the dashboard. Never pass
         // raw user input to Telnyx without normalising and validating it.
         const rawTo = (req.body && req.body.to) || "";
-        const to = rawTo
-            ? String(rawTo).replace(/[\s()\-]/g, "")
-            : process.env.MY_PHONE_NUMBER || "";
+        let to = rawTo ? String(rawTo).replace(/[\s()\-]/g, "") : "";
+        if (to.startsWith("00")) to = "+" + to.slice(2);
+        if (to && !to.startsWith("+")) {
+            if (/^03\d{9}$/.test(to)) to = "+92" + to.slice(1);
+            else if (/^3\d{9}$/.test(to)) to = "+92" + to;
+            else if (/^1\d{10}$/.test(to)) to = "+1" + to;
+            else to = "+" + to;
+        }
+        if (!rawTo) to = process.env.MY_PHONE_NUMBER || "";
         const from = process.env.TELNYX_PHONE_NUMBER;
 
         if (!to) {

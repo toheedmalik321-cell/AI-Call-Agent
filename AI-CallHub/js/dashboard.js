@@ -445,7 +445,16 @@ if (startCallBtn) {
         // provider: failures are shown instead of silently rerouting.
         const callToInput = document.getElementById("callTo");
         const rawTo = callToInput ? callToInput.value.trim() : "";
-        const to = rawTo.replace(/[\s()\-]/g, "");
+
+        // Accept local Pakistani formats too: 03001234567 / 3001234567 / 0092...
+        let to = rawTo.replace(/[\s()\-]/g, "");
+        if (to.startsWith("00")) to = "+" + to.slice(2);
+        if (!to.startsWith("+")) {
+            if (/^03\d{9}$/.test(to)) to = "+92" + to.slice(1);
+            else if (/^3\d{9}$/.test(to)) to = "+92" + to;
+            else if (/^1\d{10}$/.test(to)) to = "+1" + to;
+            else if (to) to = "+" + to;
+        }
 
         if (rawTo && !/^\+[1-9]\d{6,14}$/.test(to)) {
 
