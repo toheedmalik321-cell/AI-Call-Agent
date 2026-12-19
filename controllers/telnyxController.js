@@ -63,11 +63,23 @@ const startCall = async (req, res) => {
             });
         }
 
-        const to = (req.body && req.body.to) || process.env.MY_PHONE_NUMBER || "";
+        // A caller may dial any E.164 number from the dashboard. Never pass
+        // raw user input to Telnyx without normalising and validating it.
+        const rawTo = (req.body && req.body.to) || "";
+        const to = rawTo
+            ? String(rawTo).replace(/[\s()\-]/g, "")
+            : process.env.MY_PHONE_NUMBER || "";
         const from = process.env.TELNYX_PHONE_NUMBER;
 
         if (!to) {
             return res.status(400).json({ success: false, message: "Destination number missing" });
+        }
+
+        if (!/^\+[1-9]\d{6,14}$/.test(to)) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter a valid number with country code, e.g. +923001234567"
+            });
         }
 
         const result = await telnyx.makeOutboundCall({

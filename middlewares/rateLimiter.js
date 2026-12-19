@@ -90,4 +90,11 @@ const aiLimiter = rateLimiter({
     message: "Too many AI messages. Please wait a few minutes and try again."
 });
 
-module.exports = { rateLimiter, apiLimiter, authLimiter, emailLimiter, realtimeLimiter, aiLimiter };
+// Real phone calls cost money: cap per-user dial attempts.
+const callLimiter = rateLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    message: "Too many calls started. Please try again later."
+});
+
+module.exports = { rateLimiter, apiLimiter, authLimiter, emailLimiter, realtimeLimiter, aiLimiter, callLimiter };

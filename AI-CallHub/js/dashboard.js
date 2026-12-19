@@ -443,6 +443,18 @@ if (startCallBtn) {
 
         // Real phone calls go through Telnyx only. There is no fallback
         // provider: failures are shown instead of silently rerouting.
+        const callToInput = document.getElementById("callTo");
+        const rawTo = callToInput ? callToInput.value.trim() : "";
+        const to = rawTo.replace(/[\s()\-]/g, "");
+
+        if (rawTo && !/^\+[1-9]\d{6,14}$/.test(to)) {
+
+            showToast("❌ Number + country code se likhein, e.g. +923001234567", "error");
+            startCallBtn.disabled = false;
+            return;
+
+        }
+
         startCallBtn.disabled = true;
 
         try {
@@ -458,7 +470,7 @@ if (startCallBtn) {
                     Authorization: "Bearer " + token
                 },
 
-                body: JSON.stringify({})
+                body: JSON.stringify(to ? { to } : {})
 
             });
 
@@ -466,7 +478,7 @@ if (startCallBtn) {
 
             if (res.ok && data && data.success) {
 
-                showToast("📞 Calling your phone via Telnyx...", "success");
+                showToast("📞 Calling " + (to || "your saved number") + " via Telnyx...", "success");
 
                 if (window.setStatus) setStatus("Outbound call initiated...", "live");
 

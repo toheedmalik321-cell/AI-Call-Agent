@@ -207,15 +207,25 @@
                 </p>
             </div>
 
-            <button id="startCall"
-                class="bg-gradient-to-r from-teal-600 to-teal-500
-                       hover:from-teal-500 hover:to-teal-400
-                       px-6 py-3 rounded-xl font-semibold
-                       hover:scale-[1.03] active:scale-95
-                       transition-all duration-300
-                       flex items-center gap-2">
-                📞 Start AI Voice Call
-            </button>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <input id="callTo" type="tel" inputmode="tel" autocomplete="tel"
+                    placeholder="+92 300 1234567 (optional)"
+                    aria-label="Destination phone number"
+                    class="w-full sm:w-56 px-4 py-3 rounded-xl bg-slate-900/70
+                           border border-white/10 text-sm text-white
+                           placeholder-slate-500 focus:outline-none
+                           focus:ring-2 focus:ring-teal-500/60">
+
+                <button id="startCall"
+                    class="bg-gradient-to-r from-teal-600 to-teal-500
+                           hover:from-teal-500 hover:to-teal-400
+                           px-6 py-3 rounded-xl font-semibold
+                           hover:scale-[1.03] active:scale-95
+                           transition-all duration-300
+                           flex items-center gap-2">
+                    📞 Start AI Voice Call
+                </button>
+            </div>
 
         </div>
 

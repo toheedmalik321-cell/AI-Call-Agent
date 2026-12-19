@@ -4,6 +4,7 @@ const { WebSocketServer } = require("ws");
 const router = express.Router();
 
 const auth = require("../middlewares/auth");
+const { callLimiter } = require("../middlewares/rateLimiter");
 const telnyxWebhook = require("../middlewares/telnyxWebhook");
 const controller = require("../controllers/telnyxController");
 const telnyx = require("../services/telnyxService");
@@ -14,7 +15,7 @@ const Call = require("../models/call");
 // ==========================================
 
 // Browser UI -> start an outbound Telnyx call
-router.post("/telnyx/start-call", auth, controller.startCall);
+router.post("/telnyx/start-call", auth, callLimiter, controller.startCall);
 
 // Webhook — Telnyx posts call events here (Ed25519 signature-verified)
 router.post("/telnyx/incoming", telnyxWebhook, controller.webhook);
