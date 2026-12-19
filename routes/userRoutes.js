@@ -2,11 +2,14 @@ const express = require("express");
 const router = express.Router();
 
 const auth = require("../middlewares/auth");
+const adminOnly = require("../middlewares/admin");
+const validateObjectId = require("../middlewares/validateObjectId");
 
 const {
   validateRegister,
   validateLogin,
   validateResetToken,
+  validateNewPassword,
 } = require("../validators/authValidator");
 
 const {
@@ -30,9 +33,16 @@ const { authLimiter, emailLimiter } = require("../middlewares/rateLimiter");
 router.post("/register", authLimiter, validateRegister, register);
 router.post("/login", authLimiter, validateLogin, login);
 router.post("/forgot-password", emailLimiter, forgotPassword);
-router.post("/reset-password/:token", authLimiter, validateResetToken, resetPassword);
+router.post(
+    "/reset-password/:token",
+    authLimiter,
+    validateResetToken,
+    validateNewPassword,
+    resetPassword
+);
 router.post("/resend-verification", emailLimiter, resendVerificationEmail);
-// Protected Routes
+
+// Page routes
 router.get("/forgot-password", (req, res) => {
     res.render("forgot-password");
 });
@@ -42,9 +52,11 @@ router.get("/reset-password/:token", (req, res) => {
     });
 });
 router.get("/verify-email/:token", verifyEmail);
-router.get("/users", auth, getUsers);
-router.get("/users/:id", auth, getUserById);
-router.put("/users/:id", auth, updateUser);
-router.delete("/users/:id", auth, deleteUser);
+
+// Admin-only user management (no frontend depends on these yet)
+router.get("/users", auth, adminOnly, getUsers);
+router.get("/users/:id", auth, adminOnly, validateObjectId(), getUserById);
+router.put("/users/:id", auth, adminOnly, validateObjectId(), updateUser);
+router.delete("/users/:id", auth, adminOnly, validateObjectId(), deleteUser);
 
 module.exports = router;

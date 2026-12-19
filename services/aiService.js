@@ -1,4 +1,3 @@
-const { getSystemPrompt } = require("./promptService");
 const { GoogleGenAI } = require("@google/genai");
 const OpenAI = require("openai");
 
@@ -16,7 +15,9 @@ const getGeminiClient = (usage = "chat") => {
     usage === "call"
       ? (process.env.GEMINI_CALL_API_KEY || process.env.GEMINI_API_KEY)
       : process.env.GEMINI_API_KEY;
-  return key ? new GoogleGenAI({ apiKey: key }) : null;
+  return key
+    ? new GoogleGenAI({ apiKey: key, httpOptions: { timeout: 20000 } })
+    : null;
 };
 
 const createOpenAIClient = (usage = "chat") => {
@@ -24,7 +25,9 @@ const createOpenAIClient = (usage = "chat") => {
     usage === "call"
       ? (process.env.OPENAI_CALL_API_KEY || process.env.OPENAI_API_KEY)
       : process.env.OPENAI_API_KEY;
-  return key ? new OpenAI({ apiKey: key }) : null;
+  return key
+    ? new OpenAI({ apiKey: key, timeout: 20000, maxRetries: 1 })
+    : null;
 };
 
 // ===============================
@@ -99,123 +102,65 @@ const searchKnowledge = (query, knowledgeArray) => {
 };
 
 // ===============================
-// Local Rule-Based Fallback Reply
+// Local Fallback Reply
 // (used when both Gemini and OpenAI are unavailable)
+//
+// This fallback must never invent company data. It only greets, closes, or
+// quotes a line that actually exists in the active knowledge base.
 // ===============================
 
-const getLocalReply = (userMessage, agent) => {
+const getLocalReply = (userMessage, agent, knowledgeText = "") => {
 
   const msg = (userMessage || "").toLowerCase();
-  const company = (agent?.companyName || "our company");
-  const instructions = (agent?.instructions || "").toLowerCase();
-  const prefix = (agent?.role || "sales").toLowerCase().includes("reception") ? "Welcome to " + company + ". " : "";
+  const company = (agent?.companyName || "our team");
+  const prefix = (agent?.role || "").toLowerCase().includes("reception")
+    ? "Welcome to " + company + ". "
+    : "";
 
   // ---- System-style greeting prompt (Agora greeting fallback) ----
   if (/(you are starting|new phone conversation|helpful assistant representing|open the call|start the sales)/i.test(msg)) {
     return prefix + "How can I help you today?";
   }
 
-  // ---- Greeting (only when no real need is expressed) ----
-  if (/(laptop|price|cost|installment|offer|delivery|which|recommend|want|need|buy)/i.test(msg)) {
-    // skip greeting — go to the specific branch below
-  } else if (/\b(hi|hello|hey|salam|assalam|good morning|good afternoon|good evening|namaste|how are you)\b/.test(msg)) {
+  // ---- Greeting ----
+  if (/\b(hi|hello|hey|salam|assalam|good morning|good afternoon|good evening|namaste|how are you)\b/.test(msg)) {
     return prefix + "How can I help you today?";
   }
 
   // ---- End of call ----
   if (/(bye|goodbye|good bye|see you|that'?s all|thanks bye|thank you bye|end call|hang up|alvida|khuda hafiz)/.test(msg)) {
-    return "Thank you for calling " + company + ". Have a great day!";
-  }
-
-  // ---- Price questions ----
-  if (/(price|cost|kitne|kitna|rate|charges|expense|how much|bahrain|kima)\b/.test(msg)) {
-    const products = extractProducts(instructions || knowledgeTextOf(agent));
-    if (products.length > 0) {
-      const list = products.map(p => p.name + " is " + p.price).join(", ");
-      return prefix + "Our " + list + ". Which one suits your needs best?";
-    }
-    if (/(basic|simple|office|cheap|entry)/.test(msg)) {
-      return prefix + "The Basic Laptop is $450 (or 12,000 PKR per month) with 8GB RAM and 256GB SSD. Would you like more details?";
-    }
-    return prefix + "I recommend the Pro Laptop at $750, or the Basic Laptop at $450. Which would you like to know more about?";
-  }
-
-  // ---- Installments ----
-  if (/(installment|monthly|month|kist|qist|payment plan|finance)/.test(msg)) {
-    return prefix + "We offer easy 12-month installments at no extra cost. For example, the Basic Laptop is 12,000 PKR per month. Would you like full details?";
-  }
-
-  // ---- Offer / warranty ----
-  if (/(offer|discount|warranty|guarantee|free|deal)/.test(msg)) {
-    return prefix + "We currently offer free 1-year warranty on every laptop, free delivery within Lahore, and a 7-day return policy. Would you like more details?";
-  }
-
-  // ---- Delivery ----
-  if (/(delivery|shipping|reach|courier|location|address|lahore|karachi|islamabad)/.test(msg)) {
-    return prefix + "We offer free delivery within Lahore and nationwide delivery across Pakistan. Where would you like your laptop delivered?";
-  }
-
-  // ---- Product recommendation / which laptop ----
-  if (/(laptop|computer|recommend|suggest|best|which|konsa|kaunsa|choose|gaming|office|student)/.test(msg)) {
-    if (/(gaming|game|heavy|gpu)/.test(msg)) {
-      return prefix + "For gaming, I recommend the Gaming Laptop at $1200 with a dedicated GPU, 16GB RAM, and 1TB SSD. Would you like pricing in PKR?";
-    }
-    if (/(office|basic|simple|browse|ms office|word|internet)/.test(msg)) {
-      return prefix + "For office work, the Basic Laptop at $450 is perfect — 8GB RAM, 256GB SSD, ideal for browsing and MS Office. Can I help with anything else?";
-    }
-    if (/(student|study|programming|developer|multitask)/.test(msg)) {
-      return prefix + "For study and development, the Pro Laptop at $750 is great — 16GB RAM, 512GB SSD, and a faster processor. Would you like more details?";
-    }
-    return prefix + "For everyday use I recommend the Basic Laptop at $450, and for faster performance the Pro Laptop at $750. What do you mainly use the laptop for?";
-  }
-
-  // ---- General company question ----
-  if (/ (what|product|about|kya |kyun|who|when|where) /.test(" " + msg + " ") || /(company|techlite|aap|services|sell)\b/.test(msg)) {
-    return prefix + "We are " + company + ". We sell laptops and computer accessories with easy installments, free delivery in Lahore, and nationwide delivery. What would you like to know?";
+    return "Thank you for contacting " + company + ". Have a great day!";
   }
 
   // ---- Thank you ----
-  if (/(thank|shukriya|thanks|great|good)\b/.test(msg)) {
+  if (/(thank|shukriya|thanks)\b/.test(msg)) {
     return prefix + "You're most welcome! Is there anything else I can help you with?";
   }
 
-  // ---- Default ----
-  return prefix + "I'd love to help with that. Could you tell me a bit more about what you need today?";
+  // ---- Try to quote an exact line from the active knowledge base ----
+  const words = msg
+    .split(/\s+/)
+    .filter((word) => word.length > 3);
 
-};
+  if (knowledgeText && words.length > 0) {
+    const lines = knowledgeText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 3);
 
-// Extract product names + prices from agent instructions / knowledge text
-const extractProducts = (text) => {
+    const match = lines.find((line) => {
+      const lower = line.toLowerCase();
+      return words.some((word) => lower.includes(word));
+    });
 
-  const products = [];
-
-  const lines = (text || "").split(/\r?\n/);
-
-  lines.forEach(line => {
-
-    const trimmed = line.trim();
-
-    // Match patterns like: "- Basic Laptop $450", "1. Pro Laptop $750", "Basic Laptop — $450"
-    const match = trimmed.match(
-      /([A-Z][A-Za-z]+(?:\s[A-Za-z]+){0,3})\s*(\([^)]*\)\s*)?(\$\s*\d[\d,]*(?:\.\d+)?|Rs\.?\s*\d[\d,]*|PKR\s*\d[\d,]*)/i
-    );
-
-    if (match && !/(product|price|list|policy|note|offer|warranty|installment|delivery|return)/i.test(match[1])) {
-      const name = match[1].trim().replace(/\s+/g, " ");
-      const price = match[3].trim().replace(/\s+/g, " ").toUpperCase();
-      if (!products.find(p => p.name.toLowerCase() === name.toLowerCase())) {
-        products.push({ name, price });
-      }
+    if (match) {
+      return prefix + match;
     }
+  }
 
-  });
-
-  return products.slice(0, 4);
-
+  // ---- Safe default: never fabricate prices or policies ----
+  return prefix + "I don't have that information available right now. Could I take your details and have someone from our team follow up with you?";
 };
-
-// Used by getLocalReply to fall back to the agent's instruction text
-let knowledgeTextOf = (agent) => (agent?.instructions || "");
 
 // ===============================
 // Generate AI Response
@@ -234,6 +179,8 @@ const generateAIResponse = async (
   const openaiClient = createOpenAIClient(usage);
 
   let fullPrompt = "";
+  let agent = null;
+  let knowledgeText = "";
 
   try {
 
@@ -241,18 +188,12 @@ const generateAIResponse = async (
     // Active Agent
     // ===============================
 
-    let agent = null;
-
     if (userId) {
-
-      console.log("Logged In User:", userId);
 
       agent = await Agent.findOne({
         user: userId,
         isActive: true,
       });
-
-      console.log("Agent Found:", agent);
 
     } else {
 
@@ -279,42 +220,28 @@ const generateAIResponse = async (
 
     });
 
-    console.log("Knowledge Found:", knowledge.length);
-
-    // ===============================
-    // Smart Knowledge Search - FIX #2
-    // ===============================
-
-    let relevantKnowledge = [];
-
-    if (knowledge.length > 0) {
-
-      // Search for relevant knowledge based on user message
-      relevantKnowledge = searchKnowledge(userMessage, knowledge);
-
-      console.log("Relevant Knowledge Found:", relevantKnowledge.length);
-
-    }
-
     // ===============================
     // Previous Conversation Memory
     // ===============================
 
     let chatHistory = "";
+    let lastUserMessage = "";
 
     // Web Chat: Use sessionId
     if (userId && sessionId) {
 
-      console.log("📱 Web Chat Mode - Loading sessionId:", sessionId);
-
+      // Fetch the 10 MOST RECENT messages, then restore chronological order.
       const previousChats = await Chat.find({
         user: userId,
         session: sessionId
       })
-        .sort({ createdAt: 1 })
+        .sort({ createdAt: -1 })
         .limit(10);
 
+      previousChats.reverse();
+
       previousChats.forEach(chat => {
+        lastUserMessage = chat.message;
         chatHistory += `
 User: ${chat.message}
 
@@ -327,8 +254,27 @@ AI: ${chat.reply}
     // Phone Call: Use previousTranscript
     else if (previousTranscript) {
 
-      console.log("☎️ Phone Call Mode - Using transcript");
       chatHistory = previousTranscript;
+
+    }
+
+    // ===============================
+    // Smart Knowledge Search
+    //
+    // Search using the current message plus the last user message, so short
+    // follow-ups like "how much is it?" still find the right document.
+    // ===============================
+
+    let relevantKnowledge = [];
+
+    if (knowledge.length > 0) {
+
+      const searchQuery = [userMessage, lastUserMessage]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+
+      relevantKnowledge = searchKnowledge(searchQuery, knowledge);
 
     }
 
@@ -336,22 +282,18 @@ AI: ${chat.reply}
     // Knowledge Text - Only Relevant
     // ===============================
 
-    let knowledgeText = "";
-
     if (relevantKnowledge.length > 0) {
 
       knowledgeText = "RELEVANT KNOWLEDGE BASE:\n\n";
 
       relevantKnowledge.forEach((item, index) => {
 
-        console.log("Using Knowledge:", item.title);
-
         knowledgeText += `
 ====================
 Document ${index + 1}
 Title: ${item.title}
 
-${item.content.substring(0, 3000)}
+${(item.content || "").substring(0, 3000)}
 
 `;
 
@@ -368,7 +310,7 @@ ${item.content.substring(0, 3000)}
 Document ${index + 1}
 Title: ${item.title}
 
-${item.content.substring(0, 2000)}
+${(item.content || "").substring(0, 2000)}
 
 `;
 
@@ -495,10 +437,6 @@ VERY IMPORTANT RULES
 18. If the customer says goodbye or clearly wants to end, close warmly and do not pressure further.
 `;
 
-    console.log("========== KNOWLEDGE TEXT ==========");
-    console.log(knowledgeText.substring(0, 500));
-    console.log("====================================");
-
     // ===============================
     // Full Prompt
     // ===============================
@@ -533,46 +471,41 @@ IMPORTANT BEFORE YOU ANSWER
 Reply with ONLY the words the AI should say, with no extra notes or explanation.
 `;
 
-    console.log(fullPrompt.substring(0, 1000));
-
     // ===============================
     // Try Gemini First
     // ===============================
 
-    try {
+    if (ai) {
 
-      console.log("Trying Gemini...");
+      try {
 
-      const response = await ai.models.generateContent({
+        const response = await ai.models.generateContent({
 
-        model: "gemini-2.5-flash",
+          model: "gemini-2.5-flash",
 
-        contents: fullPrompt,
+          contents: fullPrompt,
 
-      });
+        });
 
-      const text =
-        response.candidates?.[0]?.content?.parts?.[0]?.text ||
-        "Sorry, I couldn't generate a response.";
+        const text =
+          response.candidates?.[0]?.content?.parts?.[0]?.text ||
+          "Sorry, I couldn't generate a response.";
 
-      console.log("✅ Gemini response generated successfully.");
+        return text;
 
-      return text;
+      } catch (geminiError) {
 
-    } catch (geminiError) {
+        console.error("[ai] Gemini failed:", geminiError.message);
 
-      // ===============================
-      // Gemini Failed
-      // ===============================
+      }
 
-      console.log("❌ Gemini Error:");
-      console.log(geminiError);
+    }
 
-      console.log("Gemini failed. Trying OpenAI...");
+    // ===============================
+    // OpenAI Fallback
+    // ===============================
 
-      // ===============================
-      // OpenAI Fallback
-      // ===============================
+    if (openaiClient) {
 
       try {
 
@@ -597,27 +530,23 @@ Reply with ONLY the words the AI should say, with no extra notes or explanation.
           openAIResponse.choices?.[0]?.message?.content ||
           "Sorry, I couldn't generate a response.";
 
-        console.log("✅ OpenAI response generated successfully.");
-
         return openAIText;
 
       } catch (openAIError) {
 
-        console.log("❌ OpenAI Error:");
-        console.log(openAIError);
-
-        return getLocalReply(userMessage, agent);
+        console.error("[ai] OpenAI failed:", openAIError.message);
 
       }
 
     }
 
+    return getLocalReply(userMessage, agent, knowledgeText);
+
   } catch (err) {
 
-    console.log("❌ AI Service Error:");
-    console.log(err);
+    console.error("[ai] service error:", err.message);
 
-    return getLocalReply(userMessage, agent);
+    return getLocalReply(userMessage, agent, knowledgeText);
 
   }
 

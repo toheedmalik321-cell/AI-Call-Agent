@@ -118,7 +118,7 @@ onclick="openSession('${session._id}')">
 
 <div class="font-semibold truncate">
 
-${session.title}
+${escapeHtml(session.title)}
 
 </div>
 
@@ -203,7 +203,7 @@ You
 
 <p>
 
-${chat.message}
+${escapeHtml(chat.message)}
 
 </p>
 
@@ -229,7 +229,7 @@ AI Assistant
 
 <p>
 
-${chat.reply}
+${escapeHtml(chat.reply)}
 
 </p>
 
@@ -298,7 +298,7 @@ You
 
 <p>
 
-${message}
+${escapeHtml(message)}
 
 </p>
 
@@ -393,7 +393,7 @@ AI Assistant
 
 <p>
 
-${data.reply}
+${escapeHtml(data.reply)}
 
 </p>
 

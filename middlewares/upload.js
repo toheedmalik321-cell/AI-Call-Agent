@@ -1,5 +1,6 @@
 const multer = require("multer");
 const path = require("path");
+const crypto = require("crypto");
 
 const storage = multer.diskStorage({
 
@@ -8,7 +9,11 @@ const storage = multer.diskStorage({
     },
 
     filename: (req, file, cb) => {
-        cb(null, Date.now() + "-" + file.originalname);
+        // Never trust the client filename: strip directories and unsafe
+        // characters, keep only the extension, and add a random id.
+        const ext = path.extname(file.originalname || "").toLowerCase();
+        const safeExt = [".pdf", ".docx", ".txt"].includes(ext) ? ext : "";
+        cb(null, `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${safeExt}`);
     }
 
 });
@@ -31,7 +36,9 @@ const fileFilter = (req, file, cb) => {
 
     } else {
 
-        cb(new Error("Only PDF, DOCX and TXT files are allowed."), false);
+        const error = new Error("Only PDF, DOCX and TXT files are allowed.");
+        error.statusCode = 400;
+        cb(error, false);
 
     }
 

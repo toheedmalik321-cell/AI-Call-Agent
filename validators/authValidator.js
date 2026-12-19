@@ -5,11 +5,10 @@
 // injection of unexpected types into the auth layer.
 // =============================================================================
 
+const { getPasswordError } = require("../utils/password");
+
 // Practical email shape check (no RFC 5322 kitchen-sink, just what we need)
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-const PASSWORD_MIN = 8;
-const PASSWORD_MAX = 128;
 
 const isValidEmail = (value) =>
     typeof value === "string" && value.length <= 254 && EMAIL_RE.test(value.trim());
@@ -43,25 +42,12 @@ const validateRegister = (req, res, next) => {
         });
     }
 
-    if (typeof password !== "string" || password.length < PASSWORD_MIN) {
-        return res.status(400).json({
-            success: false,
-            message: `Password must be at least ${PASSWORD_MIN} characters`,
-        });
-    }
+    const passwordError = getPasswordError(password);
 
-    if (password.length > PASSWORD_MAX) {
+    if (passwordError) {
         return res.status(400).json({
             success: false,
-            message: `Password must be at most ${PASSWORD_MAX} characters`,
-        });
-    }
-
-    // Contains at least one letter and one number - blocks "aaaaaaaa"
-    if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
-        return res.status(400).json({
-            success: false,
-            message: "Password must contain at least one letter and one number",
+            message: passwordError,
         });
     }
 
@@ -85,7 +71,7 @@ const validateLogin = (req, res, next) => {
     }
 
     // Do not leak whether the format was the problem - keep it a generic 400
-    if (!isValidEmail(email) || typeof password !== "string" || password.length > PASSWORD_MAX) {
+    if (!isValidEmail(email) || typeof password !== "string" || password.length > 128) {
         return res.status(400).json({
             success: false,
             message: "Invalid email or password",
@@ -110,8 +96,24 @@ const validateResetToken = (req, res, next) => {
     next();
 };
 
+// Shared by reset-password (body.password) and change-password (body.newPassword)
+const validateNewPassword = (req, res, next) => {
+    const password = req.body.password || req.body.newPassword;
+    const passwordError = getPasswordError(password);
+
+    if (passwordError) {
+        return res.status(400).json({
+            success: false,
+            message: passwordError,
+        });
+    }
+
+    next();
+};
+
 module.exports = {
     validateRegister,
     validateLogin,
     validateResetToken,
+    validateNewPassword,
 };

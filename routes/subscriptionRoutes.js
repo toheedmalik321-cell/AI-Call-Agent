@@ -12,6 +12,16 @@ const BASE = process.env.APP_URL ||
     "http://localhost:" + (process.env.PORT || 3000);
 const PAYMENT_MODE = process.env.PAYMENT_MODE || "stripe";
 
+// The mock gateway is a demo/placeholder (no real money). Never expose it in
+// production, otherwise anyone could grant themselves a paid plan.
+// We also treat Render-hosted runs as production so a forgotten NODE_ENV does
+// not accidentally leave free plan upgrades enabled on the public server.
+const HOSTED_DEPLOYMENT =
+    process.env.NODE_ENV === "production" ||
+    process.env.RENDER === "true" ||
+    Boolean(process.env.RENDER_EXTERNAL_URL);
+const MOCK_ALLOWED = !HOSTED_DEPLOYMENT;
+
 // ==============================
 // GET /api/plans
 // Plans list + user's current subscription
@@ -43,7 +53,7 @@ router.get("/api/plans", auth, async (req, res) => {
     } catch (err) {
 
         console.log(err);
-        res.status(500).json({ success: false, message: err.message });
+        res.status(500).json({ success: false, message: "Payment service error. Please try again." });
 
     }
 
@@ -96,7 +106,7 @@ router.get("/api/subscription/status", auth, async (req, res) => {
         }
 
         // Sync from saved checkout session (works without webhook)
-        if (user.stripeSessionId && !user.stripeSubscriptionId) {
+        if (stripe && user.stripeSessionId && !user.stripeSubscriptionId) {
 
             try {
 
@@ -125,7 +135,7 @@ router.get("/api/subscription/status", auth, async (req, res) => {
 
         }
 
-        if (user.stripeSubscriptionId) {
+        if (stripe && user.stripeSubscriptionId) {
 
             const sub = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
 
@@ -153,7 +163,7 @@ router.get("/api/subscription/status", auth, async (req, res) => {
     } catch (err) {
 
         console.log(err);
-        res.status(500).json({ success: false, message: err.message });
+        res.status(500).json({ success: false, message: "Payment service error. Please try again." });
 
     }
 
@@ -220,6 +230,13 @@ router.post("/api/subscribe", auth, async (req, res) => {
         // MOCK gateway (demo, no Stripe needed)
         if (PAYMENT_MODE === "mock") {
 
+            if (!MOCK_ALLOWED) {
+                return res.status(503).json({
+                    success: false,
+                    message: "Payment gateway not configured"
+                });
+            }
+
             return res.json({
                 success: true,
                 data: {
@@ -260,7 +277,7 @@ router.post("/api/subscribe", auth, async (req, res) => {
             } catch (err) {
 
                 console.log(err);
-                return res.status(502).json({ success: false, message: "Safepay checkout failed: " + err.message });
+                return res.status(502).json({ success: false, message: "Unable to start checkout. Please try again." });
 
             }
 
@@ -323,7 +340,7 @@ router.post("/api/subscribe", auth, async (req, res) => {
     } catch (err) {
 
         console.log(err);
-        res.status(500).json({ success: false, message: err.message });
+        res.status(500).json({ success: false, message: "Payment service error. Please try again." });
 
     }
 
@@ -338,7 +355,7 @@ router.post("/api/subscription/mock-pay", auth, async (req, res) => {
 
     try {
 
-        if (PAYMENT_MODE !== "mock") {
+        if (PAYMENT_MODE !== "mock" || !MOCK_ALLOWED) {
             return res.status(400).json({ success: false, message: "Mock mode is off" });
         }
 
@@ -374,7 +391,7 @@ router.post("/api/subscription/mock-pay", auth, async (req, res) => {
     } catch (err) {
 
         console.log(err);
-        res.status(500).json({ success: false, message: err.message });
+        res.status(500).json({ success: false, message: "Payment service error. Please try again." });
 
     }
 
@@ -413,7 +430,7 @@ router.post("/api/subscription/portal", auth, async (req, res) => {
     } catch (err) {
 
         console.log(err);
-        res.status(500).json({ success: false, message: err.message });
+        res.status(500).json({ success: false, message: "Payment service error. Please try again." });
 
     }
 
@@ -461,7 +478,7 @@ router.post("/api/subscription/cancel", auth, async (req, res) => {
     } catch (err) {
 
         console.log(err);
-        res.status(500).json({ success: false, message: err.message });
+        res.status(500).json({ success: false, message: "Payment service error. Please try again." });
 
     }
 
@@ -494,7 +511,7 @@ const stripeWebhook = async (req, res) => {
     } catch (err) {
 
         console.log("Webhook signature error:", err.message);
-        return res.status(400).send(`Webhook Error: ${err.message}`);
+        return res.status(400).send("Webhook Error: invalid payload");
 
     }
 
@@ -578,7 +595,7 @@ const stripeWebhook = async (req, res) => {
     } catch (err) {
 
         console.log("Webhook handler error:", err.message);
-        res.status(500).json({ success: false, message: err.message });
+        res.status(500).json({ success: false, message: "Payment service error. Please try again." });
 
     }
 
@@ -615,7 +632,7 @@ const safepayWebhook = async (req, res) => {
 
     const sigOk = safepay.verifyWebhookSignature(raw, req.headers["x-sfpy-signature"]);
 
-    if (sigOk === false) {
+    if (!sigOk) {
         return res.status(401).send("Invalid signature");
     }
 
@@ -662,7 +679,7 @@ const safepayWebhook = async (req, res) => {
     } catch (err) {
 
         console.log("Safepay webhook error:", err.message);
-        res.status(500).json({ success: false, message: err.message });
+        res.status(500).json({ success: false, message: "Payment service error. Please try again." });
 
     }
 

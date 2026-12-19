@@ -1,46 +1,87 @@
 const Agent = require("../models/agent");
 const Knowledge = require("../models/knowledge");
+const { getPlanLimits } = require("../config/plans");
+
+const MAX_COMPANY = 120;
+const MAX_ROLE = 60;
+const MAX_INSTRUCTIONS = 6000;
+
+const safeError = (res, err, context) => {
+    console.error(`[${context}]`, err && err.message ? err.message : err);
+    return res.status(500).json({
+        success: false,
+        message: "Something went wrong. Please try again."
+    });
+};
 
 // ===============================
-// Starter Knowledge Base (auto-created with a new agent)
+// Starter knowledge template
+//
+// Deliberately neutral: it never invents products, prices or policies for a
+// tenant. The customer replaces the placeholders with their real data.
 // ===============================
 
-const STARTER_KB_TITLE = "TechLite Laptop Store — Products & Policies";
+const buildStarterKnowledge = (companyName, role) => `COMPANY OVERVIEW
+Company name: ${companyName}
+Agent role: ${role || "receptionist"}
 
-const STARTER_KB_CONTENT = `COMPANY OVERVIEW
-We are TechLite Computer Store, based in Lahore, Pakistan. We sell laptops, computer accessories, and offer easy monthly installment plans.
+Write a short, factual description of the company here.
+
+PRODUCTS / SERVICES
+List the real products or services here, one per line.
+
+PRICING
+List real prices here. If prices depend on the customer, say so instead of
+inventing a number.
 
 WORKING HOURS
-Monday to Saturday, 11 AM to 9 PM. Sunday closed.
+Add the real working hours here.
 
-DELIVERY
-Free delivery within Lahore. Nationwide delivery across Pakistan with a small shipping fee.
-
-WARRANTY AND RETURNS
-Every laptop comes with free 1-year warranty. Customers get a 7-day return policy if the laptop is damaged on arrival.
-
-INSTALLMENT PLAN
-We offer easy 12-month installments with zero extra cost. Down payment: 10% of the laptop price. Verified customer required.
-
-PRODUCTS:
-Basic Laptop - $450 (12,000 PKR per month) with 8GB RAM and 256GB SSD. Ideal for browsing, documents and basic office work.
-Pro Laptop - $750 (20,000 PKR per month) with 16GB RAM and 512GB SSD. Ideal for students, developers and multitasking.
-Gaming Laptop - $1,200 (32,000 PKR per month) with dedicated GPU, 16GB RAM and 1TB SSD. Ideal for gaming and heavy workloads.
-
-PRICE CONVERSION
-Prices are in USD. We also accept PKR. Please share current exchange rate before confirming an order.
-
-ORDER PROCESS
-Customer provides full name, phone number and delivery address. We confirm the order by phone. Payment via cash on delivery, bank transfer, or card.
+DELIVERY / SERVICE AREA
+Add the real delivery or service-area policy here.
 
 PAYMENT METHODS
-Cash on Delivery, bank transfer, EasyPaisa, JazzCash, and Visa/Mastercard card payment.
+Add the real payment methods here.
 
-RETURN POLICY
-If a customer wants to return a laptop, they must contact us within 7 days. The laptop must be in original condition with all accessories.
+RETURNS / CANCELLATIONS
+Add the real return or cancellation policy here.
 
 CONTACT
-Phone support available during working hours. Our team calls back within 2 hours.`;
+Add the real phone number, email or address here.
+
+IMPORTANT
+Only the information written in this document is true for this company.
+Never invent prices, discounts, warranties or policies.`;
+
+const validateAgentInput = (body) => {
+    const companyName =
+        typeof body.companyName === "string" ? body.companyName.trim() : "";
+    const role = typeof body.role === "string" ? body.role.trim() : "";
+    const instructions =
+        typeof body.instructions === "string" ? body.instructions.trim() : "";
+    const voice = typeof body.voice === "string" ? body.voice.trim() : "";
+
+    if (companyName.length < 2 || companyName.length > MAX_COMPANY) {
+        return { error: `Company name must be 2-${MAX_COMPANY} characters` };
+    }
+
+    if (role.length > MAX_ROLE) {
+        return { error: `Role must be at most ${MAX_ROLE} characters` };
+    }
+
+    if (instructions.length > MAX_INSTRUCTIONS) {
+        return { error: `Instructions must be at most ${MAX_INSTRUCTIONS} characters` };
+    }
+
+    return {
+        value: {
+            companyName,
+            role: role || "receptionist",
+            instructions,
+            voice: voice || "alice"
+        }
+    };
+};
 
 // ===============================
 // Create Agent
@@ -50,44 +91,60 @@ const createAgent = async (req, res) => {
 
     try {
 
+        const parsed = validateAgentInput(req.body);
+
+        if (parsed.error) {
+            return res.status(400).json({
+                success: false,
+                message: parsed.error
+            });
+        }
+
         const totalAgents = await Agent.countDocuments({
             user: req.user.id
         });
 
+        const limits = getPlanLimits(req.user.plan);
+
+        if (totalAgents >= limits.maxAgents) {
+            return res.status(403).json({
+                success: false,
+                message: `Your current plan allows ${limits.maxAgents} agent(s). Upgrade to add more.`
+            });
+        }
+
         const agent = await Agent.create({
-
-    user: req.user.id,
-
-    companyName: req.body.companyName,
-
-    role: req.body.role,
-
-    instructions: req.body.instructions,
-
-    voice: req.body.voice || "alice",
-
-    isActive: totalAgents === 0
-
-});
+            user: req.user.id,
+            companyName: parsed.value.companyName,
+            role: parsed.value.role,
+            instructions: parsed.value.instructions,
+            voice: parsed.value.voice,
+            isActive: totalAgents === 0
+        });
 
         // Auto-create the starter knowledge base when requested
         if (req.body.starterKnowledge === true) {
 
             try {
 
+                const title = `${parsed.value.companyName} — Starter Knowledge`;
+
                 const existing = await Knowledge.findOne({
                     user: req.user.id,
-                    title: STARTER_KB_TITLE
+                    title
                 });
 
                 if (!existing) {
 
                     await Knowledge.create({
                         user: req.user.id,
-                        title: STARTER_KB_TITLE,
+                        title,
                         fileName: "starter-knowledge.txt",
                         filePath: "",
-                        content: STARTER_KB_CONTENT,
+                        content: buildStarterKnowledge(
+                            parsed.value.companyName,
+                            parsed.value.role
+                        ),
                         isActive: true
                     });
 
@@ -95,34 +152,20 @@ const createAgent = async (req, res) => {
 
             } catch (kbError) {
 
-                console.log("Starter knowledge base error:", kbError.message);
+                console.error("Starter knowledge base error:", kbError.message);
 
             }
 
         }
 
-        res.status(201).json({
-
+        return res.status(201).json({
             success: true,
-
             message: "Agent Created Successfully!",
-
             data: agent
-
         });
 
-    }
-
-    catch (err) {
-
-        res.status(500).json({
-
-            success: false,
-
-            message: err.message
-
-        });
-
+    } catch (err) {
+        return safeError(res, err, "createAgent");
     }
 
 };
@@ -136,37 +179,19 @@ const getAgents = async (req, res) => {
     try {
 
         const agents = await Agent.find({
-
             user: req.user.id
-
         }).sort({
-
             createdAt: -1
-
         });
 
-        res.status(200).json({
-
+        return res.status(200).json({
             success: true,
-
             totalAgents: agents.length,
-
             data: agents
-
         });
 
-    }
-
-    catch (err) {
-
-        res.status(500).json({
-
-            success: false,
-
-            message: err.message
-
-        });
-
+    } catch (err) {
+        return safeError(res, err, "getAgents");
     }
 
 };
@@ -179,71 +204,51 @@ const updateAgent = async (req, res) => {
 
     try {
 
+        const parsed = validateAgentInput(req.body);
+
+        if (parsed.error) {
+            return res.status(400).json({
+                success: false,
+                message: parsed.error
+            });
+        }
+
         const agent = await Agent.findOneAndUpdate(
-
             {
-
                 _id: req.params.id,
-
                 user: req.user.id
-
             },
-
             {
-
-                companyName: req.body.companyName,
-
-                role: req.body.role,
-
-                instructions: req.body.instructions
-
+                companyName: parsed.value.companyName,
+                role: parsed.value.role,
+                instructions: parsed.value.instructions,
+                voice: parsed.value.voice
             },
-
             {
-
-                new: true
-
+                new: true,
+                runValidators: true
             }
-
         );
 
         if (!agent) {
-
             return res.status(404).json({
-
                 success: false,
-
                 message: "Agent not found"
-
             });
-
         }
 
-        res.status(200).json({
-
+        return res.status(200).json({
             success: true,
-
             message: "Agent Updated Successfully!",
-
             data: agent
-
         });
 
-    }
-
-    catch (err) {
-
-        res.status(500).json({
-
-            success: false,
-
-            message: err.message
-
-        });
-
+    } catch (err) {
+        return safeError(res, err, "updateAgent");
     }
 
 };
+
 // ===============================
 // Get Single Agent
 // ===============================
@@ -253,48 +258,28 @@ const getSingleAgent = async (req, res) => {
     try {
 
         const agent = await Agent.findOne({
-
             _id: req.params.id,
-
             user: req.user.id
-
         });
 
         if (!agent) {
-
             return res.status(404).json({
-
                 success: false,
-
                 message: "Agent not found"
-
             });
-
         }
 
-        res.json({
-
+        return res.json({
             success: true,
-
             data: agent
-
         });
 
-    }
-
-    catch (err) {
-
-        res.status(500).json({
-
-            success: false,
-
-            message: err.message
-
-        });
-
+    } catch (err) {
+        return safeError(res, err, "getSingleAgent");
     }
 
 };
+
 // ===============================
 // Delete Agent
 // ===============================
@@ -304,71 +289,42 @@ const deleteAgent = async (req, res) => {
     try {
 
         const agent = await Agent.findOneAndDelete({
-
             _id: req.params.id,
-
             user: req.user.id
-
         });
 
         if (!agent) {
-
             return res.status(404).json({
-
                 success: false,
-
                 message: "Agent not found"
-
             });
-
         }
 
         const active = await Agent.findOne({
-
             user: req.user.id,
-
             isActive: true
-
         });
 
         if (!active) {
 
             const firstAgent = await Agent.findOne({
-
                 user: req.user.id
-
-            });
+            }).sort({ createdAt: 1 });
 
             if (firstAgent) {
-
                 firstAgent.isActive = true;
-
                 await firstAgent.save();
-
             }
 
         }
 
-        res.status(200).json({
-
+        return res.status(200).json({
             success: true,
-
             message: "Agent Deleted Successfully!"
-
         });
 
-    }
-
-    catch (err) {
-
-        res.status(500).json({
-
-            success: false,
-
-            message: err.message
-
-        });
-
+    } catch (err) {
+        return safeError(res, err, "deleteAgent");
     }
 
 };
@@ -381,96 +337,51 @@ const setActiveAgent = async (req, res) => {
 
     try {
 
-        await Agent.updateMany(
-
-            {
-
-                user: req.user.id
-
-            },
-
-            {
-
-                isActive: false
-
-            }
-
-        );
-
-        const agent = await Agent.findOneAndUpdate(
-
-            {
-
-                _id: req.params.id,
-
-                user: req.user.id
-
-            },
-
-            {
-
-                isActive: true
-
-            },
-
-            {
-
-                new: true
-
-            }
-
-        );
+        // Verify ownership FIRST. The previous version deactivated every agent
+        // before checking the target, so a bad id left the tenant with no
+        // active agent at all.
+        const agent = await Agent.findOne({
+            _id: req.params.id,
+            user: req.user.id
+        });
 
         if (!agent) {
-
             return res.status(404).json({
-
                 success: false,
-
                 message: "Agent not found"
-
             });
-
         }
 
-        res.status(200).json({
+        await Agent.updateMany(
+            {
+                user: req.user.id,
+                _id: { $ne: agent._id }
+            },
+            {
+                isActive: false
+            }
+        );
 
+        agent.isActive = true;
+        await agent.save();
+
+        return res.status(200).json({
             success: true,
-
             message: "Active Agent Updated Successfully!",
-
             data: agent
-
         });
 
-    }
-
-    catch (err) {
-
-        res.status(500).json({
-
-            success: false,
-
-            message: err.message
-
-        });
-
+    } catch (err) {
+        return safeError(res, err, "setActiveAgent");
     }
 
 };
 
 module.exports = {
-
     createAgent,
-
     getAgents,
-
     getSingleAgent,
-
     updateAgent,
-
     deleteAgent,
-
     setActiveAgent
-
 };

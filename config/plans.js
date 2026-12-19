@@ -6,6 +6,7 @@ const plans = [
         code: "free",
         name: "Free",
         price: 0,
+        pricePKR: 0,
         priceLabel: "$0",
         interval: "month",
         description: "For trying out AI CallHub",
@@ -20,6 +21,8 @@ const plans = [
         code: "pro",
         name: "Pro",
         price: 9,
+        // Demo PKR price for the Safepay path. Update before going live.
+        pricePKR: 2500,
         priceLabel: "$9",
         interval: "month",
         description: "For growing teams",
@@ -35,6 +38,8 @@ const plans = [
         code: "enterprise",
         name: "Enterprise",
         price: 49,
+        // Demo PKR price for the Safepay path. Update before going live.
+        pricePKR: 13500,
         priceLabel: "$49",
         interval: "month",
         description: "For large call volumes",
@@ -48,4 +53,16 @@ const plans = [
     }
 ];
 
+// Soft limits used by the non-calling parts of the app (agents, etc.).
+// Call-minute enforcement lives in the calling pipeline, which is out of scope.
+const PLAN_LIMITS = {
+    free: { maxAgents: 1, monthlyMinutes: 20 },
+    pro: { maxAgents: Infinity, monthlyMinutes: 500 },
+    enterprise: { maxAgents: Infinity, monthlyMinutes: Infinity }
+};
+
+const getPlanLimits = (code) => PLAN_LIMITS[code] || PLAN_LIMITS.free;
+
 module.exports = plans;
+module.exports.getPlanLimits = getPlanLimits;
+module.exports.PLAN_LIMITS = PLAN_LIMITS;

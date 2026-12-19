@@ -2,14 +2,71 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+
 const User = require("../models/user");
+const Agent = require("../models/agent");
+const Knowledge = require("../models/knowledge");
+const Chat = require("../models/chat");
+const ChatSession = require("../models/chatSession");
+const Call = require("../models/call");
+
+const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const RESET_TTL_MS = 15 * 60 * 1000; // 15 minutes
+
+const UPLOADS_DIR = path.resolve(__dirname, "..", "uploads");
+
+// Delete a knowledge upload from disk, but only if it lives inside uploads/.
+// Guards against a tampered filePath escaping the directory.
+const removeUploadedFile = async (filePath) => {
+  if (!filePath) return;
+
+  const resolved = path.resolve(filePath);
+  if (!resolved.startsWith(UPLOADS_DIR + path.sep)) return;
+
+  try {
+    await fs.promises.unlink(resolved);
+  } catch (err) {
+    if (err.code !== "ENOENT") {
+      console.error("[deleteUser] file cleanup failed:", err.message);
+    }
+  }
+};
 
 // Public base URL: Render sets RENDER_EXTERNAL_URL automatically.
-// Fallbacks: ngrok tunnel (dev) â†’ localhost.
+// Fallbacks: ngrok tunnel (dev) -> localhost.
 const getBaseUrl = () =>
+  process.env.APP_URL ||
   process.env.RENDER_EXTERNAL_URL ||
   process.env.NGROK_URL ||
   `http://localhost:${process.env.PORT || 3000}`;
+
+const senderEmail = () =>
+  process.env.BREVO_SENDER_EMAIL ||
+  process.env.EMAIL_USER ||
+  "no-reply@ai-callhub.local";
+
+const hashToken = (token) =>
+  crypto.createHash("sha256").update(String(token)).digest("hex");
+
+const safeError = (res, err, context) => {
+  console.error(`[${context}]`, err && err.message ? err.message : err);
+  return res.status(500).json({
+    success: false,
+    message: "Something went wrong. Please try again.",
+  });
+};
+
+const signToken = (user) =>
+  jwt.sign(
+    {
+      id: user._id,
+      tokenVersion: user.tokenVersion || 0,
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: "2d", algorithm: "HS256" }
+  );
 
 // ===============================
 // Register User
@@ -34,18 +91,24 @@ const register = async (req, res) => {
       email,
       password: hashedPassword,
       verificationToken,
+      verificationTokenExpire: new Date(Date.now() + VERIFICATION_TTL_MS),
       isVerified: false,
     });
 
     const verifyLink = `${getBaseUrl()}/verify-email/${verificationToken}`;
 
-    await sendMail({
-      from: process.env.EMAIL_USER,
-      to: email,
-      subject: "Verify Your AI CallHub Account",
-      html: `
+    let emailSent = true;
+
+    // The account already exists at this point. A mail failure must not turn
+    // a successful registration into a 500 that orphans the user.
+    try {
+      await sendMail({
+        from: senderEmail(),
+        to: email,
+        subject: "Verify Your AI CallHub Account",
+        html: `
         <h2>Welcome to AI CallHub</h2>
-        <p>Please click the button below to verify your email.</p>
+        <p>Please click the button below to verify your email. This link expires in 24 hours.</p>
         <a href="${verifyLink}" style="
             padding:12px 20px;
             background:#2563eb;
@@ -59,11 +122,17 @@ const register = async (req, res) => {
         <p>If button doesn't work:</p>
         <p>${verifyLink}</p>
       `,
-    });
+      });
+    } catch (mailError) {
+      emailSent = false;
+      console.error("[register] verification email failed:", mailError.message);
+    }
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
-      message: "Registration successful. Please check your email to verify your account.",
+      message: emailSent
+        ? "Registration successful. Please check your email to verify your account."
+        : "Account created, but the verification email could not be sent. Please use 'Resend verification email' on the login page.",
       data: {
         id: user._id,
         name: user.name,
@@ -71,11 +140,7 @@ const register = async (req, res) => {
       },
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return safeError(res, err, "register");
   }
 };
 
@@ -86,8 +151,6 @@ const verifyEmail = async (req, res) => {
   try {
     const { token } = req.params;
 
-    console.log("Verification Token received:", token); // debug ke liye
-
     const user = await User.findOne({ verificationToken: token });
 
     if (!user) {
@@ -97,26 +160,26 @@ const verifyEmail = async (req, res) => {
       });
     }
 
-    // Update properly
+    if (
+      user.verificationTokenExpire &&
+      user.verificationTokenExpire.getTime() < Date.now()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Verification link has expired. Please request a new one.",
+      });
+    }
+
     user.isVerified = true;
-    user.verificationToken = null;
+    user.verificationToken = "";
+    user.verificationTokenExpire = undefined;
     await user.save();
-
-    console.log("User verified:", user.email); // debug
-
-    // Optional: success page pe redirect kar sakte ho
-    // return res.redirect("/login?verified=true");
 
     return res.redirect("/login?verified=true");
   } catch (err) {
-    console.log(err);
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return safeError(res, err, "verifyEmail");
   }
 };
-
 
 // ===============================
 // Login User
@@ -127,36 +190,30 @@ const login = async (req, res) => {
 
     const user = await User.findOne({ email });
 
-    if (!user) {
-      return res.status(404).json({
+    // Always run a compare when the user exists, and return the exact same
+    // message for "no such user" and "wrong password" (no account enumeration).
+    const isMatch = user
+      ? await bcrypt.compare(password, user.password)
+      : false;
+
+    if (!user || !isMatch) {
+      return res.status(401).json({
         success: false,
-        message: "User not found",
+        message: "Invalid email or password",
       });
     }
 
+    // Only reveal "verify your email" after the password was proven correct.
     if (!user.isVerified) {
-      return res.status(401).json({
+      return res.status(403).json({
         success: false,
         message: "Please verify your email first.",
       });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    const token = signToken(user);
 
-    if (!isMatch) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid Password",
-      });
-    }
-
-    const token = jwt.sign(
-      { id: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
-
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Login Successful",
       token,
@@ -164,14 +221,11 @@ const login = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        isAdmin: Boolean(user.isAdmin),
       },
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return safeError(res, err, "login");
   }
 };
 
@@ -180,32 +234,44 @@ const login = async (req, res) => {
 // ===============================
 const forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+
+    const genericResponse = {
+      success: true,
+      message: "If that email is registered, a password reset link has been sent.",
+    };
+
+    if (!email) {
+      return res.json(genericResponse);
+    }
 
     const user = await User.findOne({ email });
 
+    // Do not reveal whether the account exists.
     if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
+      return res.json(genericResponse);
     }
 
     const resetToken = crypto.randomBytes(32).toString("hex");
 
-    user.resetPasswordToken = resetToken;
-    user.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
+    // Only the hash is stored, so a database leak cannot be used to reset accounts.
+    user.resetPasswordToken = hashToken(resetToken);
+    user.resetPasswordExpire = new Date(Date.now() + RESET_TTL_MS);
     await user.save();
 
     const resetLink = `${getBaseUrl()}/reset-password/${resetToken}`;
 
-    await sendMail({
-      from: process.env.EMAIL_USER,
-      to: user.email,
-      subject: "Reset Your Password",
-      html: `
+    try {
+      await sendMail({
+        from: senderEmail(),
+        to: user.email,
+        subject: "Reset Your Password",
+        html: `
         <h2>AI CallHub Password Reset</h2>
-        <p>Click below to reset your password.</p>
+        <p>Click below to reset your password. This link expires in 15 minutes.</p>
         <a href="${resetLink}" style="
           padding:12px 20px;
           background:#2563eb;
@@ -219,17 +285,14 @@ const forgotPassword = async (req, res) => {
         <p>If button doesn't work:</p>
         <p>${resetLink}</p>
       `,
-    });
+      });
+    } catch (mailError) {
+      console.error("[forgotPassword] email failed:", mailError.message);
+    }
 
-    res.json({
-      success: true,
-      message: "Password reset link sent to your email.",
-    });
+    return res.json(genericResponse);
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return safeError(res, err, "forgotPassword");
   }
 };
 
@@ -242,63 +305,62 @@ const resetPassword = async (req, res) => {
     const { password } = req.body;
 
     const user = await User.findOne({
-      resetPasswordToken: token,
+      resetPasswordToken: hashToken(token),
       resetPasswordExpire: { $gt: Date.now() },
     });
 
     if (!user) {
       return res.status(400).json({
         success: false,
-        message: "Invalid or expired reset token",
+        message: "Invalid or expired reset link",
       });
     }
 
     user.password = await bcrypt.hash(password, 10);
-    user.resetPasswordToken = undefined;
+    user.resetPasswordToken = "";
     user.resetPasswordExpire = undefined;
+    // Revoke every previously issued JWT for this account.
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Password reset successful. You can now login.",
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return safeError(res, err, "resetPassword");
   }
 };
 
 // ===============================
-// Get All Users
+// Get All Users (admin only)
 // ===============================
 const getUsers = async (req, res) => {
   try {
-    const users = await User.find().select("-password -verificationToken -resetPasswordToken");
+    const users = await User.find()
+      .select(
+        "name email phone company plan subscriptionStatus isVerified isAdmin createdAt"
+      )
+      .sort({ createdAt: -1 })
+      .limit(500);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: users.length,
       data: users,
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return safeError(res, err, "getUsers");
   }
 };
 
 // ===============================
-// Get User By ID
+// Get User By ID (admin only)
 // ===============================
 const getUserById = async (req, res) => {
   try {
     const user = await User.findById(req.params.id).select(
-      "-password -verificationToken -resetPasswordToken"
+      "name email phone company plan subscriptionStatus isVerified isAdmin createdAt"
     );
 
     if (!user) {
@@ -308,26 +370,20 @@ const getUserById = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       data: user,
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return safeError(res, err, "getUserById");
   }
 };
 
 // ===============================
-// Update User
+// Update User (admin only)
 // ===============================
 const updateUser = async (req, res) => {
   try {
-    const { name, email } = req.body;
-
     const user = await User.findById(req.params.id);
 
     if (!user) {
@@ -337,34 +393,67 @@ const updateUser = async (req, res) => {
       });
     }
 
-    if (name) user.name = name;
-    if (email) user.email = email;
+    const { name, email, phone, company, isAdmin, isVerified } = req.body;
+
+    if (typeof name === "string" && name.trim().length >= 2) {
+      user.name = name.trim().slice(0, 80);
+    }
+
+    if (typeof email === "string" && email.trim()) {
+      const normalised = email.trim().toLowerCase();
+
+      if (normalised !== user.email) {
+        const clash = await User.findOne({ email: normalised, _id: { $ne: user._id } });
+        if (clash) {
+          return res.status(400).json({
+            success: false,
+            message: "Email already exists",
+          });
+        }
+        user.email = normalised;
+        // Changing an email invalidates the old verification.
+        user.isVerified = false;
+        user.verificationToken = crypto.randomBytes(32).toString("hex");
+        user.verificationTokenExpire = new Date(Date.now() + VERIFICATION_TTL_MS);
+        user.tokenVersion = (user.tokenVersion || 0) + 1;
+      }
+    }
+
+    if (typeof phone === "string") user.phone = phone.trim().slice(0, 30);
+    if (typeof company === "string") user.company = company.trim().slice(0, 120);
+    if (typeof isAdmin === "boolean") user.isAdmin = isAdmin;
+    if (typeof isVerified === "boolean") user.isVerified = isVerified;
 
     await user.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "User updated successfully",
       data: {
         id: user._id,
         name: user.name,
         email: user.email,
+        isAdmin: user.isAdmin,
+        isVerified: user.isVerified,
       },
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return safeError(res, err, "updateUser");
   }
 };
 
 // ===============================
-// Delete User
+// Delete User (admin only)
 // ===============================
 const deleteUser = async (req, res) => {
   try {
+    if (req.params.id === req.user.id) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot delete your own account",
+      });
+    }
+
     const user = await User.findByIdAndDelete(req.params.id);
 
     if (!user) {
@@ -374,79 +463,86 @@ const deleteUser = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    // Remove the user's uploaded knowledge files from disk before dropping the
+    // database records, otherwise the files stay behind forever.
+    const knowledgeDocs = await Knowledge.find({ user: user._id }).select(
+      "filePath"
+    );
+
+    // Remove the user's data so orphaned records do not linger.
+    await Promise.all([
+      Agent.deleteMany({ user: user._id }),
+      Knowledge.deleteMany({ user: user._id }),
+      Chat.deleteMany({ user: user._id }),
+      ChatSession.deleteMany({ user: user._id }),
+      Call.deleteMany({ user: user._id }),
+      ...knowledgeDocs.map((doc) => removeUploadedFile(doc.filePath)),
+    ]);
+
+    return res.status(200).json({
       success: true,
       message: "User deleted successfully",
     });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return safeError(res, err, "deleteUser");
   }
 };
 
+// ===============================
+// Resend Verification Email
+// ===============================
 const resendVerificationEmail = async (req, res) => {
-
   try {
+    const email =
+      typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
 
-    const { email } = req.body;
+    const genericResponse = {
+      success: true,
+      message: "If that email needs verification, a new link has been sent.",
+    };
+
+    if (!email) {
+      return res.json(genericResponse);
+    }
 
     const user = await User.findOne({ email });
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found"
-      });
-    }
-
-    if (user.isVerified) {
-      return res.status(400).json({
-        success: false,
-        message: "Email already verified"
-      });
+    if (!user || user.isVerified) {
+      return res.json(genericResponse);
     }
 
     const verificationToken = crypto.randomBytes(32).toString("hex");
 
     user.verificationToken = verificationToken;
-
+    user.verificationTokenExpire = new Date(Date.now() + VERIFICATION_TTL_MS);
     await user.save();
 
     const verifyLink = `${getBaseUrl()}/verify-email/${verificationToken}`;
 
-    await sendMail({
-      from: process.env.EMAIL_USER,
-      to: user.email,
-      subject: "Verify Your AI CallHub Account",
-      html: `
+    try {
+      await sendMail({
+        from: senderEmail(),
+        to: user.email,
+        subject: "Verify Your AI CallHub Account",
+        html: `
       <h2>Verify Your Email</h2>
-
-      <a href="${verifyLink}">
-      Verify Email
-      </a>
-
+      <p>This link expires in 24 hours.</p>
+      <a href="${verifyLink}">Verify Email</a>
       <p>${verifyLink}</p>
-      `
-    });
+      `,
+      });
+    } catch (mailError) {
+      console.error("[resendVerification] email failed:", mailError.message);
+    }
 
-    res.json({
-      success: true,
-      message: "Verification email sent successfully."
-    });
-
+    return res.json(genericResponse);
   } catch (err) {
-
-    res.status(500).json({
-      success: false,
-      message: err.message
-    });
-
+    return safeError(res, err, "resendVerificationEmail");
   }
-
 };
+
 module.exports = {
   register,
   login,

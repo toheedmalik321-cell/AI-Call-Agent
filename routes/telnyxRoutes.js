@@ -4,6 +4,7 @@ const { WebSocketServer } = require("ws");
 const router = express.Router();
 
 const auth = require("../middlewares/auth");
+const telnyxWebhook = require("../middlewares/telnyxWebhook");
 const controller = require("../controllers/telnyxController");
 const telnyx = require("../services/telnyxService");
 
@@ -14,8 +15,8 @@ const telnyx = require("../services/telnyxService");
 // Browser UI -> start an outbound Telnyx call
 router.post("/telnyx/start-call", auth, controller.startCall);
 
-// Unauthenticated webhook — Telnyx posts call events here
-router.post("/telnyx/incoming", controller.webhook);
+// Webhook — Telnyx posts call events here (Ed25519 signature-verified)
+router.post("/telnyx/incoming", telnyxWebhook, controller.webhook);
 
 // ==========================================
 // Media-stream WebSocket server
@@ -28,15 +29,24 @@ const attachWebSocket = (server) => {
 
     server.on("upgrade", (req, socket, head) => {
 
-        let pathname = "";
+        let url = null;
         try {
-            pathname = new URL(req.url, "http://localhost").pathname;
+            url = new URL(req.url, "http://localhost");
         } catch (_) {
             socket.destroy();
             return;
         }
 
-        if (pathname === "/telnyx/media-stream") {
+        if (url.pathname === "/telnyx/media-stream") {
+            // Only accept sockets whose signed stream token we generated.
+            const streamId = url.searchParams.get("stream") || "";
+            const token = url.searchParams.get("token") || "";
+
+            if (!streamId || !telnyx.verifyMediaStreamToken(streamId, token)) {
+                socket.destroy();
+                return;
+            }
+
             wss.handleUpgrade(req, socket, head, (ws) => {
                 wss.emit("connection", ws, req);
             });

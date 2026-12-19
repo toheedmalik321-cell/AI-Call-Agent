@@ -57,21 +57,21 @@ async function loadCalls() {
             <tr class="border-t border-white/10">
 
                 <td class="p-4">
-                    ${call.customerName || "Unknown Customer"}
+                    ${escapeHtml(call.customerName || "Unknown Customer")}
                 </td>
 
                 <td class="p-4">
-                    ${call.phoneNumber}
+                    ${escapeHtml(call.phoneNumber)}
                 </td>
 
                 <td class="p-4">
                     <span class="bg-teal-600 px-3 py-1 rounded-full">
-                        ${call.status}
+                        ${escapeHtml(call.status)}
                     </span>
                 </td>
 
                 <td class="p-4">
-                    ${call.duration} sec
+                    ${escapeHtml(call.duration ?? 0)} sec
                 </td>
 
                 <td class="p-4 flex gap-2">

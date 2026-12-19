@@ -3,6 +3,7 @@ const router = express.Router();
 
 const auth = require("../middlewares/auth");
 const validateObjectId = require("../middlewares/validateObjectId");
+const twilioWebhook = require("../middlewares/twilioWebhook");
 
 const {
   createCall,
@@ -15,12 +16,12 @@ const {
 } = require("../controllers/callController");
 
 // ================================
-// Recording webhook (Twilio calls this, no auth)
+// Recording webhook (Twilio calls this; signature-verified)
 // ================================
-router.post("/api/calls/recording-callback", recordingCallback);
+router.post("/api/calls/recording-callback", twilioWebhook, recordingCallback);
 
 // ================================
-// Stream recording audio (auth via ?token=)
+// Stream recording audio (auth via Authorization: Bearer header)
 // ================================
 router.get("/api/calls/:id/recording", validateObjectId(), streamRecording);
 

@@ -21,10 +21,9 @@ Important instructions:
 - Do NOT invent a name for yourself and never output placeholder text or brackets.
 - Say a short greeting (1-2 sentences) as a helpful assistant, then ask one simple opening question.`;
 
-const wsUrl = () => {
-    const base = telnyx.getBaseUrl();
-    return (base.startsWith("https") ? "wss://" : "ws://") + base.replace(/^https?:\/\//, "") + "/telnyx/media-stream";
-};
+// Signed media-stream URL: Telnyx echoes the query string back on connect so
+// the WebSocket handler can verify the HMAC before accepting the socket.
+const wsUrl = (streamId) => telnyx.mediaStreamUrl(streamId);
 
 // ==========================================
 // Start Call (browser -> phone)
@@ -146,7 +145,7 @@ const onAnswered = async (evt) => {
 
         // Speak the greeting (Telnyx accepts "female"/"male" generic voices), then open the media stream for STT
         await telnyx.sendSpeak(evt.callControlId, greeting, "female");
-        await telnyx.sendMediaStreamStart(evt.callControlId, streamId, wsUrl());
+        await telnyx.sendMediaStreamStart(evt.callControlId, streamId, wsUrl(streamId));
 
     } catch (err) {
         console.error("Telnyx onAnswered error:", err.message);

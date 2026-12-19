@@ -245,6 +245,34 @@ const updateCall = async (req, res) => {
 
     try {
 
+        // Whitelisted fields only - never pass req.body straight into the
+        // update or a caller could reassign the call to another user/agent.
+        const allowed = [
+            "customerName",
+            "phoneNumber",
+            "customerMessage",
+            "aiReply",
+            "transcript",
+            "callSummary",
+            "status",
+            "duration"
+        ];
+
+        const updates = {};
+
+        for (const field of allowed) {
+            if (req.body[field] !== undefined) {
+                updates[field] = req.body[field];
+            }
+        }
+
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No valid fields to update"
+            });
+        }
+
         const call = await Call.findOneAndUpdate(
 
             {
@@ -255,11 +283,13 @@ const updateCall = async (req, res) => {
 
             },
 
-            req.body,
+            updates,
 
             {
 
-                new: true
+                new: true,
+
+                runValidators: true
 
             }
 
@@ -374,8 +404,8 @@ const recordingCallback = async (req, res) => {
 
         console.log("Recording callback ->", {
             callSid,
-            recordingUrl,
-            recordingSid
+            hasRecordingUrl: Boolean(recordingUrl),
+            hasRecordingSid: Boolean(recordingSid)
         });
 
         if (!callSid || !recordingUrl) {
@@ -385,6 +415,29 @@ const recordingCallback = async (req, res) => {
                 message: "Missing CallSid or RecordingUrl"
             });
 
+        }
+
+        // Accept only Twilio-shaped IDs/URLs to prevent poisoned recording URLs.
+        const sidOk = /^CA[A-Za-z0-9]{32}$/i.test(String(callSid));
+        const recSidOk = !recordingSid || /^RE[A-Za-z0-9]{32}$/i.test(String(recordingSid));
+        const recUrlOk =
+            /^\/2010-04-01\/Accounts\/[A-Za-z0-9]+\/Recordings\/[A-Za-z0-9]+(?:\.mp3)?$/i.test(String(recordingUrl)) ||
+            (() => {
+                try {
+                    const u = new URL(String(recordingUrl));
+                    return u.protocol === "https:" &&
+                        u.hostname.toLowerCase() === "api.twilio.com" &&
+                        /^\/2010-04-01\/Accounts\/[A-Za-z0-9]+\/Recordings\/[A-Za-z0-9]+(?:\.mp3)?$/i.test(u.pathname);
+                } catch (e) {
+                    return false;
+                }
+            })();
+
+        if (!sidOk || !recSidOk || !recUrlOk) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid recording callback payload"
+            });
         }
 
         // Match the call by Twilio CallSid
@@ -433,21 +486,34 @@ const streamRecording = async (req, res) => {
 
     try {
 
-        // Auth via token query param (audio element can't set headers)
-        const token = req.query.token || "";
+        // Auth strictly via the Authorization header. JWTs are never accepted
+        // from the query string, so they cannot leak via logs/referrers/history.
+        const authHeader = req.headers.authorization || "";
+        const token = authHeader.startsWith("Bearer ")
+            ? authHeader.slice(7).trim()
+            : "";
+
+        if (!token) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized"
+            });
+        }
 
         let userId = null;
 
         try {
 
-            const verified = jwt.verify(token, process.env.JWT_SECRET);
+            const verified = jwt.verify(token, process.env.JWT_SECRET, {
+                algorithms: ["HS256"]
+            });
             userId = verified.id;
 
         } catch (e) {
 
             return res.status(401).json({
                 success: false,
-                message: "Invalid token"
+                message: "Unauthorized"
             });
 
         }

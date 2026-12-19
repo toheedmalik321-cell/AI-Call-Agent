@@ -78,11 +78,11 @@ async function loadAgents() {
         <div>
 
             <h2 class="text-2xl font-bold">
-                ${agent.companyName}
+                ${escapeHtml(agent.companyName)}
             </h2>
 
             <p class="text-slate-400 text-sm mt-1">
-                ${agent.role}
+                ${escapeHtml(agent.role)}
             </p>
 
         </div>
@@ -100,7 +100,7 @@ async function loadAgents() {
 
     <div class="bg-black/20 rounded-xl p-4 text-slate-300 text-sm leading-6 h-28 overflow-hidden">
 
-        ${agent.instructions}
+        ${escapeHtml(agent.instructions)}
 
     </div>
 

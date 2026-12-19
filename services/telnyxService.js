@@ -1,4 +1,5 @@
 const { GoogleGenAI } = require("@google/genai");
+const crypto = require("crypto");
 
 // ==========================================
 // Telnyx Call Control / Voice API client
@@ -11,6 +12,50 @@ const getConnectionId = () => process.env.TELNYX_CONNECTION_ID || "";
 const getBaseUrl = () => process.env.TELNYX_WEBHOOK_URL || "https://ai-call-agent-qlee.onrender.com";
 
 const hasTelnyx = () => Boolean(getApiKey() && getConnectionId() && process.env.TELNYX_PHONE_NUMBER);
+
+// ==========================================
+// Media-stream URL auth
+// The WebSocket endpoint is public by nature, so we sign the stream URL with
+// an HMAC derived from JWT_SECRET. Telnyx echoes the query string back when it
+// opens the socket, letting us reject unknown/forged connections.
+// ==========================================
+
+const streamToken = (streamId) => {
+    const secret = process.env.JWT_SECRET || "";
+    if (!secret || !streamId) return "";
+    return crypto
+        .createHmac("sha256", secret)
+        .update("telnyx-media:" + streamId, "utf8")
+        .digest("hex");
+};
+
+const mediaStreamUrl = (streamId) => {
+    const base = getBaseUrl();
+    const ws =
+        (base.startsWith("https") ? "wss://" : "ws://") +
+        base.replace(/^https?:\/\//, "") +
+        "/telnyx/media-stream";
+    return (
+        ws +
+        "?stream=" +
+        encodeURIComponent(streamId) +
+        "&token=" +
+        encodeURIComponent(streamToken(streamId))
+    );
+};
+
+const verifyMediaStreamToken = (streamId, token) => {
+    // Development convenience: no secret configured -> allow (signature checks
+    // are enforced once JWT_SECRET exists, which production requires).
+    if (!process.env.JWT_SECRET) return true;
+
+    const expected = streamToken(streamId);
+    if (!expected || typeof token !== "string" || !token) return false;
+
+    const a = Buffer.from(expected, "utf8");
+    const b = Buffer.from(token, "utf8");
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
 
 const api = async (method, path, body) => {
     const res = await fetch(API_BASE + path, {
@@ -181,6 +226,8 @@ module.exports = {
     getConnectionId,
     getBaseUrl,
     hasTelnyx,
+    mediaStreamUrl,
+    verifyMediaStreamToken,
     api,
     makeOutboundCall,
     sendSpeak,

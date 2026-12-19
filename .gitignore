@@ -5,7 +5,16 @@ uploads/
 *.log
 
 # Junk / leftover files that should not be committed
-,*.zip
-*.lnk
 *.zip
+*.lnk
 AI-CallHub.txt
+
+# Local secrets and research artifacts — never commit
+/private.key
+/*.key
+/*.pem
+/*.jpg
+/*.jpeg
+/nexmo_pricing.xlsx
+/research-paper.md
+/New folder/

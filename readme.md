@@ -118,6 +118,18 @@ Copy the generated `https://xxx.ngrok-free.app` URL into your `.env` as `NGROK_U
 
 > ⚠️ On the **Twilio free trial**, calls only work to **verified numbers** (your `MY_PHONE_NUMBER` must be verified in the Twilio console). Upgrade your account or verify the number to call any phone.
 
+### 6️⃣ Create an Admin (user management)
+
+New accounts are regular users. The `/users` management API requires
+`isAdmin`, so promote your account once:
+
+```bash
+node scripts/make-admin.js you@example.com
+```
+
+Run it against the same `MONGO_URI` your server uses (locally or on the
+server). Log out/in afterwards so the JWT picks up the new flag.
+
 ---
 
 ## 📞 How Voice Calls Work (Flow)

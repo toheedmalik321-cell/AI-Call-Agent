@@ -20,7 +20,7 @@ const knowledgeSchema = new mongoose.Schema(
 
     filePath: {
       type: String,
-      required: true,
+      default: "",
     },
 
     content: {

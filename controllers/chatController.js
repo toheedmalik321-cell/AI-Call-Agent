@@ -49,7 +49,7 @@ const aiChat = async (req, res) => {
 
             success: false,
 
-            message: err.message
+            message: "Something went wrong. Please try again."
 
         });
 
@@ -87,11 +87,13 @@ const getHistory = async (req, res) => {
 
     catch (err) {
 
+        console.error("[chat]", err);
+
         res.status(500).json({
 
             success: false,
 
-            message: err.message
+            message: "Something went wrong. Please try again."
 
         });
 

@@ -358,7 +358,7 @@
 
     </main>
 
-    <script>
+    <script nonce="<%= cspNonce %>">
 
         const token = localStorage.getItem("token");
 
@@ -366,7 +366,18 @@
             window.location = "/login";
         }
 
-        function toast({ message, type = "success", duration = 3000 }) {
+        function toast(arg, defaultType = "success", defaultDuration = 3000) {
+
+            const opts =
+                arg && typeof arg === "object"
+                    ? arg
+                    : { message: arg, type: defaultType };
+
+            const message = opts.message || "";
+
+            const type = opts.type || defaultType;
+
+            const duration = opts.duration || defaultDuration;
 
             const colors = {
                 success: {

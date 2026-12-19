@@ -1,7 +1,5 @@
 const token = localStorage.getItem("token");
 
-console.log("TOKEN:", token);
-
 fetch("/api/profile", {
     method: "GET",
     headers: {
@@ -10,8 +8,6 @@ fetch("/api/profile", {
 })
 .then(res => res.json())
 .then(data => {
-
-    console.log("API Response:", data);
 
     if (!data.success) {
         toast(data.message);
@@ -28,6 +24,8 @@ document.getElementById("company").value = data.data.company || "";
     console.log("ERROR:", err);
 });
 document.getElementById("saveBtn").addEventListener("click", async () => {
+
+    const name = document.getElementById("name").value;
 
     const phone = document.getElementById("phone").value;
 
@@ -46,6 +44,8 @@ document.getElementById("saveBtn").addEventListener("click", async () => {
         },
 
         body: JSON.stringify({
+
+            name,
 
             phone,
 
@@ -102,5 +102,11 @@ document.getElementById("changePasswordBtn").addEventListener("click", async () 
     const data = await res.json();
 
     document.getElementById("passwordMsg").innerText = data.message;
+
+    // Changing the password revokes old tokens server-side, so keep the
+    // current browser logged in with the fresh token it returned.
+    if (data.success && data.token) {
+        localStorage.setItem("token", data.token);
+    }
 
 });

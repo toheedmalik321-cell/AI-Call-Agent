@@ -2,8 +2,8 @@
 // rateLimiter.js - Brute-force / abuse protection
 //
 // Custom in-memory limiter (no external dependency needed).
-// For multi-instance deployments swap the Map for Redis; Render free tier is
-// single-instance so this is safe here.
+// For multi-instance deployments swap the Map for Redis; in-memory state is
+// per-process and does not synchronise between instances.
 // =============================================================================
 
 const buckets = new Map();
@@ -16,7 +16,7 @@ setInterval(() => {
     }
 }, 10 * 60 * 1000).unref();
 
-const rateLimiter = ({ windowMs = 15 * 60 * 1000, max = 100, message = "Too many requests, please try again later.", keyBy = null, skipSuccessful = false } = {}) => {
+const rateLimiter = ({ windowMs = 15 * 60 * 1000, max = 100, message = "Too many requests, please try again later.", keyBy = null } = {}) => {
     return (req, res, next) => {
         const id = keyBy ? keyBy(req) : (req.user && req.user.id) || req.ip;
         const now = Date.now();
@@ -47,13 +47,6 @@ const rateLimiter = ({ windowMs = 15 * 60 * 1000, max = 100, message = "Too many
             });
         }
 
-        // Optionally decay the counter when the response was successful
-        if (skipSuccessful) {
-            res.on("finish", () => {
-                if (res.statusCode < 400) bucket.count = Math.max(0, bucket.count - 1);
-            });
-        }
-
         next();
     };
 };
@@ -67,20 +60,34 @@ const apiLimiter = rateLimiter({
     message: "Too many requests. Please slow down."
 });
 
-// Login / register - tight, this is the brute-force target
+// Login / register - tight, this is the brute-force target.
+// NOTE: successful requests intentionally count too, otherwise an attacker can
+// reset the counter by logging in and brute-force without limit.
 const authLimiter = rateLimiter({
     windowMs: 15 * 60 * 1000,
     max: 10,
-    message: "Too many attempts. Please wait 15 minutes and try again.",
-    skipSuccessful: true
+    message: "Too many attempts. Please wait 15 minutes and try again."
 });
 
 // Password reset / verification emails - prevent mail-bombing
 const emailLimiter = rateLimiter({
     windowMs: 60 * 60 * 1000,
     max: 5,
-    message: "Too many emails requested. Please try again later.",
-    skipSuccessful: true
+    message: "Too many emails requested. Please try again later."
 });
 
-module.exports = { rateLimiter, apiLimiter, authLimiter, emailLimiter };
+// Expensive external AI sessions (OpenAI realtime) per user
+const realtimeLimiter = rateLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 20,
+    message: "Too many realtime sessions. Please try again later."
+});
+
+// Chat completions hit paid AI providers; cap per-user usage
+const aiLimiter = rateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    message: "Too many AI messages. Please wait a few minutes and try again."
+});
+
+module.exports = { rateLimiter, apiLimiter, authLimiter, emailLimiter, realtimeLimiter, aiLimiter };

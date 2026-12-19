@@ -28,7 +28,7 @@ fetch("/api/profile", {
     if (data.success) {
         document.getElementById("welcome").innerHTML = `
 Welcome Back 👋
-<span class="text-teal-300">${data.data.name}</span>
+<span class="text-teal-300">${escapeHtml(data.data.name)}</span>
 `;
     }
 
@@ -67,7 +67,7 @@ fetch("/api/dashboard", {
 // Dashboard Counts
 // ===========================
 
-document.getElementById("users").innerText = data.data.totalUsers;
+document.getElementById("activeAgents").innerText = data.data.activeAgents;
 document.getElementById("calls").innerText = data.data.totalCalls;
 document.getElementById("chats").innerText = data.data.totalChats;
 document.getElementById("agents").innerText = data.data.totalAgents;
@@ -245,11 +245,11 @@ if (data.data.recentCalls.length === 0) {
         <div>
 
             <h3 class="font-semibold text-white">
-                ${call.customerName}
+                ${escapeHtml(call.customerName)}
             </h3>
 
             <p class="text-xs text-slate-400 mt-1">
-                ${call.phoneNumber || ""}
+                ${escapeHtml(call.phoneNumber || "")}
             </p>
 
         </div>
@@ -262,14 +262,14 @@ if (data.data.recentCalls.length === 0) {
                 ? "bg-yellow-500/20 text-yellow-400"
                 : "bg-red-500/20 text-red-400"
         }">
-            ${call.status}
+            ${escapeHtml(call.status)}
         </span>
 
     </div>
 
     <div class="flex justify-between mt-3 text-xs text-slate-400">
 
-        <span>${call.duration || 0}s</span>
+        <span>${escapeHtml(call.duration || 0)}s</span>
 
         <span>${new Date(call.createdAt).toLocaleDateString()}</span>
 
@@ -309,7 +309,7 @@ if (data.data.recentChats.length === 0) {
 <div class="glass rounded-xl p-4 hover:border-teal-500/30 transition">
 
     <div class="font-semibold line-clamp-2">
-        ${chat.message}
+        ${escapeHtml(chat.message)}
     </div>
 
     <div class="text-xs text-slate-400 mt-3 flex justify-between">
@@ -360,11 +360,11 @@ if (data.data.recentAgents.length === 0) {
         <div>
 
             <h3 class="font-semibold text-white">
-                ${agent.companyName}
+                ${escapeHtml(agent.companyName)}
             </h3>
 
             <p class="text-xs text-slate-400 mt-1">
-                ${agent.role}
+                ${escapeHtml(agent.role)}
             </p>
 
         </div>
@@ -408,7 +408,7 @@ if (data.data.recentKnowledge.length === 0) {
 <div class="glass rounded-xl p-4 hover:border-teal-500/30 transition">
 
     <h3 class="font-semibold text-white">
-        ${file.title}
+        ${escapeHtml(file.title)}
     </h3>
 
     <p class="text-xs text-slate-400 mt-2">

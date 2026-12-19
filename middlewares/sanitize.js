@@ -13,6 +13,11 @@
 const isPlainObject = (v) =>
     v !== null && typeof v === "object" && !Array.isArray(v);
 
+const BLOCKED_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
+const isBlockedKey = (key) =>
+    BLOCKED_KEYS.has(key) || key.startsWith("$") || key.includes(".");
+
 // Recursively rebuild a safe value
 const cleanValue = (value, depth = 0) => {
     if (depth > 8) return undefined;
@@ -24,7 +29,7 @@ const cleanValue = (value, depth = 0) => {
     if (isPlainObject(value)) {
         const out = {};
         for (const key of Object.keys(value)) {
-            if (key.startsWith("$") || key.includes(".")) continue;
+            if (isBlockedKey(key)) continue;
             const cleaned = cleanValue(value[key], depth + 1);
             if (cleaned !== undefined) out[key] = cleaned;
         }
@@ -44,7 +49,7 @@ const sanitizeInPlace = (obj) => {
     if (!obj || typeof obj !== "object") return;
 
     for (const key of Object.keys(obj)) {
-        if (key.startsWith("$") || key.includes(".")) {
+        if (isBlockedKey(key)) {
             delete obj[key];
             continue;
         }

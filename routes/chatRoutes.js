@@ -3,6 +3,7 @@ const router = express.Router();
 
 const auth = require("../middlewares/auth");
 const validateObjectId = require("../middlewares/validateObjectId");
+const { aiLimiter } = require("../middlewares/rateLimiter");
 
 const {
     chatWithAI,
@@ -32,7 +33,7 @@ router.delete("/api/chat/session/:sessionId", auth, validateObjectId("sessionId"
 // AI Chat
 // ===============================
 
-router.post("/api/chat", auth, chatWithAI);
+router.post("/api/chat", auth, aiLimiter, chatWithAI);
 
 // Old History (temporary)
 router.get("/ai/history", auth, getChatHistory);

@@ -5,7 +5,7 @@ const ENV = process.env.SAFEPAY_ENV === "production" ? "production" : "sandbox";
 const SECRET_KEY = process.env.SAFEPAY_SECRET_KEY || "";
 const API_KEY = process.env.SAFEPAY_API_KEY || "";
 const WEBHOOK_SECRET = process.env.SAFEPAY_WEBHOOK_SECRET || "";
-const CURRENCY = process.env.SAFEPAY_CURRENCY || "USD";
+const CURRENCY = process.env.SAFEPAY_CURRENCY || "PKR";
 
 const host = ENV === "production"
     ? "https://api.getsafepay.com"
@@ -24,7 +24,18 @@ async function createCheckout({ plan, orderId, redirectUrl, cancelUrl }) {
         throw new Error("Safepay not configured. Add SAFEPAY_SECRET_KEY and SAFEPAY_API_KEY in .env");
     }
 
-    const amount = Math.round(plan.price * 100);
+    // Safepay expects the amount in the currency's smallest unit (paisa for
+    // PKR, cents for USD). Plans carry USD prices for display, so use the
+    // explicit PKR price when the gateway is charging PKR.
+    const priceUnits = CURRENCY === "PKR" && plan.pricePKR != null
+        ? plan.pricePKR
+        : plan.price;
+
+    if (typeof priceUnits !== "number" || !Number.isFinite(priceUnits) || priceUnits <= 0) {
+        throw new Error("Safepay: invalid plan amount");
+    }
+
+    const amount = Math.round(priceUnits * 100);
 
     const session = await safepay.payments.session.setup({
         merchant_api_key: API_KEY,
@@ -86,10 +97,11 @@ async function verifyTracker(tracker) {
 }
 
 // Webhook payload verification: x-sfpy-signature is HMAC-SHA512 of the
-// raw body keyed by the webhook secret. Returns null when no header/secret.
+// raw body keyed by the webhook secret. Returns false when the secret or
+// header is missing so an unsigned request can never be trusted.
 function verifyWebhookSignature(bodyRaw, signatureHeader) {
 
-    if (!WEBHOOK_SECRET || !signatureHeader) return null;
+    if (!WEBHOOK_SECRET || !signatureHeader) return false;
 
     try {
 

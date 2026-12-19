@@ -32,7 +32,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y --no-install-recommends \
   curl git ca-certificates gnupg build-essential \
-  asterisk asterisk-opus-module asterisk-mp3
+  asterisk asterisk-modules asterisk-mp3 asterisk-core-sounds-en
 
 # Node 20 via nodesource
 if ! command -v node >/dev/null 2>&1; then
@@ -53,7 +53,7 @@ allowed_origins = *
 [callhub]
 type = user
 read_only = no
-password = =REPLACE_CHANGE_ME
+password = REPLACE_CHANGE_ME
 EOF
 
 cat > /etc/asterisk/http.conf <<'EOF'
@@ -135,7 +135,7 @@ echo " 1. pjsip_trunk.conf me trunk creds daalo"
 echo " 2. app .env me ye keys bharo:"
 echo "      ASTERISK_ARI_URL=http://127.0.0.1:8088"
 echo "      ASTERISK_ARI_USER=callhub"
-echo "      ASTERISK_ARI_PASS=<jo aapne ari.conf me rakha>"
+echo "      ASTERISK_ARI_SECRET=<jo aapne ari.conf me rakha>"
 echo "      ASTERISK_TRUNK_USER / ASTERISK_TRUNK_PASS / ASTERISK_TRUNK_HOST"
 echo "      ASTERISK_OUTBOUND_NUMBER=<trunk ka number>"
 echo " 3. systemctl restart asterisk && pm2 restart ai-callhub"

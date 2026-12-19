@@ -44,7 +44,9 @@
 
     el.setAttribute("role", "status");
 
-    el.innerHTML = '<span>' + c.icon + '</span> <span>' + message + '</span>';
+    el.innerHTML = '<span></span> <span></span>';
+    el.firstChild.textContent = c.icon;
+    el.lastChild.textContent = message;
 
     Object.assign(el.style, {
       position: "fixed",
@@ -89,6 +91,21 @@
   }
 
   window.toast = toast;
+
+  // ==============================
+  // Global HTML escaping helper.
+  // Use this whenever untrusted text (API/user data) is placed inside
+  // innerHTML, otherwise it becomes stored XSS.
+  // ==============================
+
+  window.escapeHtml = function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  };
 
   // ==============================
   // Custom confirm dialog (replaces browser confirm())

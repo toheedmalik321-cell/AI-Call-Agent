@@ -7,6 +7,7 @@ const validateObjectId = require("../middlewares/validateObjectId");
 const {
     uploadKnowledge,
     getKnowledge,
+    getKnowledgeById,
     deleteKnowledge,
     makeActiveKnowledge
 } = require("../controllers/knowledgeController");
@@ -14,8 +15,11 @@ const {
 // Upload PDF
 router.post("/api/knowledge", auth, upload.single("file"), uploadKnowledge);
 
-// Get PDFs
+// Get all documents (metadata only)
 router.get("/api/knowledge", auth, getKnowledge);
+
+// Get one document (full text for the view page)
+router.get("/api/knowledge/:id", auth, validateObjectId(), getKnowledgeById);
 
 // Delete PDF
 router.delete("/api/knowledge/:id", auth, validateObjectId(), deleteKnowledge);

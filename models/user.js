@@ -4,19 +4,37 @@ const userSchema = new mongoose.Schema(
 {
     name: {
         type: String,
-        required: true
+        required: true,
+        trim: true,
+        maxlength: 80
     },
 
     email: {
         type: String,
         required: true,
-        unique: true
+        unique: true,
+        lowercase: true,
+        trim: true,
+        maxlength: 254
     },
 
     password: {
         type: String,
         required: true
     },
+
+    // Bumped on password reset/change so old JWTs can be revoked.
+    tokenVersion: {
+        type: Number,
+        default: 0
+    },
+
+    // Admin flag used to protect /users management endpoints.
+    isAdmin: {
+        type: Boolean,
+        default: false
+    },
+
     resetPasswordToken: {
     type: String,
     default: ""
@@ -49,6 +67,10 @@ const userSchema = new mongoose.Schema(
     verificationToken: {
     type: String,
     default: ""
+    },
+
+    verificationTokenExpire: {
+    type: Date
     },
 
     // Subscription / Stripe billing

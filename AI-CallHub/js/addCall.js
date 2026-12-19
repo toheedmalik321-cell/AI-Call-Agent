@@ -4,8 +4,6 @@
 
 const token = localStorage.getItem("token");
 
-console.log("TOKEN =", token);
-
 if (!token) {
     toast("Please Login First");
     window.location.href = "/login";

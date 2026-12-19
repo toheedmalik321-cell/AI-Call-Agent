@@ -1,5 +1,13 @@
 const { APP_ID, generateRtcToken, startAgoraCall, processAgoraTurn, endAgoraCall } = require("../services/agoraService");
 
+// A channel name always looks like  ai-call-<userId>-<timestamp>.
+// Only issue RTC tokens for the caller's own channels so one user cannot join
+// (or eavesdrop on) another user's room even if they learn the channel name.
+const ownsChannel = (userId, channelName) =>
+    typeof channelName === "string" &&
+    channelName.length <= 128 &&
+    channelName.startsWith("ai-call-" + userId + "-");
+
 // ===============================
 // Get Agora config (appId + channel) for client
 // ===============================
@@ -41,6 +49,15 @@ const getRtcToken = async (req, res) => {
         return res.status(400).json({
             success: false,
             message: "channelName is required"
+        });
+
+    }
+
+    if (!ownsChannel(req.user.id, channelName)) {
+
+        return res.status(403).json({
+            success: false,
+            message: "You are not allowed to join this channel"
         });
 
     }

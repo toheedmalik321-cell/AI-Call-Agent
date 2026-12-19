@@ -1,83 +1,162 @@
+const fs = require("fs");
+const path = require("path");
+
 const Knowledge = require("../models/knowledge");
 const { extractText } = require("../services/pdfService");
+const { verifyFileSignature } = require("../services/fileSignature");
+
+const UPLOADS_DIR = path.resolve(__dirname, "..", "uploads");
+
+const safeError = (res, err, context) => {
+  console.error(`[${context}]`, err && err.message ? err.message : err);
+  return res.status(500).json({
+    success: false,
+    message: "Something went wrong. Please try again.",
+  });
+};
+
+const removeUploadedFile = async (filePath) => {
+  if (!filePath) return;
+
+  const resolved = path.resolve(filePath);
+
+  // Only delete files that live inside our uploads directory.
+  if (!resolved.startsWith(UPLOADS_DIR + path.sep)) {
+    return;
+  }
+
+  try {
+    await fs.promises.unlink(resolved);
+  } catch (err) {
+    if (err.code !== "ENOENT") {
+      console.error("[knowledge] could not delete file:", err.message);
+    }
+  }
+};
+
+const publicKnowledge = (doc) => ({
+  _id: doc._id,
+  title: doc.title,
+  fileName: doc.fileName,
+  isActive: doc.isActive,
+  createdAt: doc.createdAt,
+  updatedAt: doc.updatedAt,
+});
 
 // ==============================
 // Upload PDF
 // ==============================
 
 const uploadKnowledge = async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({
+      success: false,
+      message: "Please upload a PDF, DOCX or TXT file",
+    });
+  }
+
+  const filePath = req.file.path;
+
   try {
-    if (!req.file) {
+    const validSignature = await verifyFileSignature(
+      filePath,
+      req.file.mimetype
+    );
+
+    if (!validSignature) {
+      await removeUploadedFile(filePath);
       return res.status(400).json({
         success: false,
-        message: "Please upload a PDF",
+        message: "File content does not match its type. Upload a real PDF, DOCX or TXT file.",
       });
     }
 
-    const fileText = await extractText(
-    req.file.path,
-    req.file.mimetype
-);
+    const fileText = await extractText(filePath, req.file.mimetype);
 
-    // Purani active PDF inactive karo
-    await Knowledge.updateMany(
-      { user: req.user.id },
-      { isActive: false }
-    );
+    if (!fileText || !fileText.trim()) {
+      await removeUploadedFile(filePath);
+      return res.status(400).json({
+        success: false,
+        message: "No readable text was found in this file.",
+      });
+    }
 
-    // Nayi PDF active hogi
+    const title =
+      typeof req.body.title === "string" && req.body.title.trim()
+        ? req.body.title.trim().slice(0, 150)
+        : path.basename(req.file.originalname || "Knowledge").slice(0, 150);
+
+    // Multiple documents may stay active: the AI searches across all active
+    // documents instead of only seeing whichever was uploaded last.
     const knowledge = await Knowledge.create({
       user: req.user.id,
-      title: req.body.title,
+      title,
       fileName: req.file.filename,
-      filePath: req.file.path,
+      filePath,
       content: fileText,
       isActive: true,
     });
 
-    console.log("========== PDF TEXT ==========");
-    console.log(fileText.substring(0, 1000));
-    console.log("==============================");
-
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Knowledge Uploaded Successfully!",
-      data: knowledge,
+      data: publicKnowledge(knowledge),
     });
   } catch (err) {
-    console.log(err);
-
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    // A failed parse must not leave an orphan file on disk.
+    await removeUploadedFile(filePath);
+    return safeError(res, err, "uploadKnowledge");
   }
 };
 
 // ==============================
-// Get All Knowledge
+// Get All Knowledge (metadata only)
 // ==============================
 
 const getKnowledge = async (req, res) => {
   try {
     const knowledge = await Knowledge.find({
       user: req.user.id,
-    }).sort({
-      createdAt: -1,
-    });
+    })
+      .select("title fileName isActive createdAt updatedAt")
+      .sort({
+        createdAt: -1,
+      });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       totalFiles: knowledge.length,
       data: knowledge,
     });
   } catch (err) {
-    console.log(err);
+    return safeError(res, err, "getKnowledge");
+  }
+};
 
-    res.status(500).json({
-      success: false,
-      message: err.message,
+// ==============================
+// Get Single Knowledge (full text for the view page)
+// ==============================
+
+const getKnowledgeById = async (req, res) => {
+  try {
+    const knowledge = await Knowledge.findOne({
+      _id: req.params.id,
+      user: req.user.id,
+    }).select("title fileName content isActive createdAt updatedAt");
+
+    if (!knowledge) {
+      return res.status(404).json({
+        success: false,
+        message: "Knowledge not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: knowledge,
     });
+  } catch (err) {
+    return safeError(res, err, "getKnowledgeById");
   }
 };
 
@@ -86,111 +165,79 @@ const getKnowledge = async (req, res) => {
 // ==============================
 
 const deleteKnowledge = async (req, res) => {
+  try {
+    const knowledge = await Knowledge.findOne({
+      _id: req.params.id,
+      user: req.user.id,
+    });
 
-    try {
-
-        const knowledge = await Knowledge.findOne({
-            _id: req.params.id,
-            user: req.user.id,
-        });
-
-        if (!knowledge) {
-
-            return res.status(404).json({
-                success: false,
-                message: "Knowledge not found",
-            });
-
-        }
-
-        const wasActive = knowledge.isActive;
-
-        await knowledge.deleteOne();
-
-        if (wasActive) {
-
-            const latest = await Knowledge.findOne({
-                user: req.user.id
-            }).sort({ createdAt: -1 });
-
-            if (latest) {
-
-                latest.isActive = true;
-
-                await latest.save();
-
-            }
-
-        }
-
-        res.status(200).json({
-            success: true,
-            message: "Knowledge Deleted Successfully!",
-        });
-
-    } catch (err) {
-
-        res.status(500).json({
-            success: false,
-            message: err.message,
-        });
-
+    if (!knowledge) {
+      return res.status(404).json({
+        success: false,
+        message: "Knowledge not found",
+      });
     }
 
+    const wasActive = knowledge.isActive;
+    const filePath = knowledge.filePath;
+
+    await knowledge.deleteOne();
+    await removeUploadedFile(filePath);
+
+    if (wasActive) {
+      const latest = await Knowledge.findOne({
+        user: req.user.id,
+      }).sort({ createdAt: -1 });
+
+      if (latest) {
+        latest.isActive = true;
+        await latest.save();
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Knowledge Deleted Successfully!",
+    });
+  } catch (err) {
+    return safeError(res, err, "deleteKnowledge");
+  }
 };
 
 // ==============================
-// Make Active Knowledge
+// Activate Knowledge
 // ==============================
 
 const makeActiveKnowledge = async (req, res) => {
+  try {
+    const knowledge = await Knowledge.findOne({
+      _id: req.params.id,
+      user: req.user.id,
+    });
 
-    try {
-
-        const knowledge = await Knowledge.findOne({
-            _id: req.params.id,
-            user: req.user.id
-        });
-
-        if (!knowledge) {
-
-            return res.status(404).json({
-                success: false,
-                message: "Knowledge not found"
-            });
-
-        }
-
-        // Sab inactive
-        await Knowledge.updateMany(
-            { user: req.user.id },
-            { isActive: false }
-        );
-
-        // Sirf selected active
-        knowledge.isActive = true;
-
-        await knowledge.save();
-
-        res.status(200).json({
-            success: true,
-            message: "Knowledge Activated Successfully!"
-        });
-
-    } catch (err) {
-
-        res.status(500).json({
-            success: false,
-            message: err.message
-        });
-
+    if (!knowledge) {
+      return res.status(404).json({
+        success: false,
+        message: "Knowledge not found",
+      });
     }
 
+    knowledge.isActive = true;
+    await knowledge.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Knowledge Activated Successfully!",
+    });
+  } catch (err) {
+    return safeError(res, err, "makeActiveKnowledge");
+  }
 };
 
 module.exports = {
   uploadKnowledge,
   getKnowledge,
+  getKnowledgeById,
   deleteKnowledge,
   makeActiveKnowledge,
 };

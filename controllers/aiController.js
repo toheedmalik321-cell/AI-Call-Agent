@@ -1,6 +1,7 @@
 const Chat = require("../models/chat");
 const ChatSession = require("../models/chatSession");
 const Knowledge = require("../models/knowledge");
+const mongoose = require("mongoose");
 const { generateAIResponse } = require("../services/aiService");
 
 // ======================================
@@ -17,11 +18,38 @@ const chatWithAI = async (req, res) => {
             sessionId
         } = req.body;
 
+        if (typeof message !== "string" || !message.trim()) {
+
+            return res.status(400).json({
+                success: false,
+                message: "Message is required"
+            });
+
+        }
+
+        if (message.length > 4000) {
+
+            return res.status(400).json({
+                success: false,
+                message: "Message is too long (maximum 4000 characters)"
+            });
+
+        }
+
         if (!sessionId) {
 
             return res.status(400).json({
                 success: false,
                 message: "Session ID is required"
+            });
+
+        }
+
+        if (!mongoose.isValidObjectId(sessionId)) {
+
+            return res.status(400).json({
+                success: false,
+                message: "Invalid session ID"
             });
 
         }
@@ -102,7 +130,7 @@ const chatWithAI = async (req, res) => {
 
             success: false,
 
-            message: err.message
+            message: "Something went wrong. Please try again."
 
         });
 
@@ -138,11 +166,13 @@ const createChatSession = async (req, res) => {
 
     catch (err) {
 
+        console.error("[ai]", err);
+
         res.status(500).json({
 
             success: false,
 
-            message: err.message
+            message: "Something went wrong. Please try again."
 
         });
 
@@ -182,11 +212,13 @@ const getChatSessions = async (req, res) => {
 
     catch (err) {
 
+        console.error("[ai]", err);
+
         res.status(500).json({
 
             success: false,
 
-            message: err.message
+            message: "Something went wrong. Please try again."
 
         });
 
@@ -228,11 +260,13 @@ const getSingleChatHistory = async (req, res) => {
 
     catch (err) {
 
+        console.error("[ai]", err);
+
         res.status(500).json({
 
             success: false,
 
-            message: err.message
+            message: "Something went wrong. Please try again."
 
         });
 
@@ -272,11 +306,13 @@ const getChatHistory = async (req, res) => {
 
     catch (err) {
 
+        console.error("[ai]", err);
+
         res.status(500).json({
 
             success: false,
 
-            message: err.message
+            message: "Something went wrong. Please try again."
 
         });
 
@@ -324,11 +360,13 @@ const deleteChat = async (req, res) => {
 
     catch (err) {
 
+        console.error("[ai]", err);
+
         res.status(500).json({
 
             success: false,
 
-            message: err.message
+            message: "Something went wrong. Please try again."
 
         });
 
@@ -366,7 +404,8 @@ const deleteChatSession = async (req, res) => {
 
         await Chat.deleteMany({
 
-            session: req.params.sessionId
+            session: req.params.sessionId,
+            user: req.user.id
 
         });
 
@@ -374,7 +413,8 @@ const deleteChatSession = async (req, res) => {
 
         await ChatSession.deleteOne({
 
-            _id: req.params.sessionId
+            _id: req.params.sessionId,
+            user: req.user.id
 
         });
 
@@ -389,10 +429,12 @@ const deleteChatSession = async (req, res) => {
 
     catch (err) {
 
+        console.error("[ai]", err);
+
         res.status(500).json({
 
             success: false,
-            message: err.message
+            message: "Something went wrong. Please try again."
 
         });
 

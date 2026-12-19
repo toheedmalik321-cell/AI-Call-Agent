@@ -76,20 +76,42 @@ async function loadCall() {
         // ===========================
         // Call Recording Player
         // ===========================
-
+        // Fetch via Authorization header (never put JWT in URL/query string).
         const recordingBox = document.getElementById("recordingBox");
 
         if (call.recordingUrl) {
 
             recordingBox.innerHTML = `
-                <audio controls class="w-full"
-                       src="/api/calls/${call._id}/recording?token=${encodeURIComponent(token)}">
-                    Your browser does not support the audio element.
-                </audio>
-                <p class="text-xs text-slate-500 mt-2">
-                    Play the full call recording
-                </p>
+                <p id="recordingStatus" class="text-slate-400 text-sm">Loading recording...</p>
+                <audio id="recordingAudio" controls class="w-full hidden"></audio>
             `;
+
+            try {
+                const recRes = await fetch("/api/calls/" + encodeURIComponent(call._id) + "/recording", {
+                    headers: {
+                        Authorization: "Bearer " + token
+                    }
+                });
+
+                if (!recRes.ok) {
+                    throw new Error("Recording fetch failed");
+                }
+
+                const blob = await recRes.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const audio = document.getElementById("recordingAudio");
+                const status = document.getElementById("recordingStatus");
+                audio.src = blobUrl;
+                audio.classList.remove("hidden");
+                status.textContent = "Play the full call recording";
+                status.className = "text-xs text-slate-500 mt-2";
+            } catch (e) {
+                recordingBox.innerHTML = `
+                    <p class="text-slate-500 text-sm">
+                        Recording could not be loaded. Please try again.
+                    </p>
+                `;
+            }
 
         } else {
 

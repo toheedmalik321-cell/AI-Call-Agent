@@ -1,9 +1,21 @@
 
 require("dotenv").config();
 
+// Render sets RENDER/RENDER_EXTERNAL_URL but not NODE_ENV. Promote to
+// production automatically BEFORE loading modules that read NODE_ENV at import
+// time, so HSTS, strict errors, webhook fail-closed, strong-JWT boot check and
+// the mock-payment block all engage even if NODE_ENV was forgotten.
+if (
+    !process.env.NODE_ENV &&
+    (process.env.RENDER === "true" || process.env.RENDER_EXTERNAL_URL)
+) {
+    process.env.NODE_ENV = "production";
+}
+
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
+const crypto = require("crypto");
 const morgan = require("morgan");
 const compression = require("compression");
 
@@ -22,6 +34,7 @@ const realtimeRoutes = require("./routes/realtimeRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const telnyxWebRoutes = require("./routes/telnyxRoutes");
+const asteriskRoutes = require("./routes/asteriskRoutes");
 
 const User = require("./models/user");
 const auth = require("./middlewares/auth");
@@ -30,6 +43,27 @@ const sendMail = require("./services/emailService");
 
 const app = express();
 
+// Public base URL used for SEO files and email links. Render sets
+// RENDER_EXTERNAL_URL automatically; APP_URL overrides it on other hosts.
+const BASE_URL =
+    process.env.APP_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    `http://localhost:${process.env.PORT || 3000}`;
+
+const CONTACT_EMAIL =
+    process.env.CONTACT_EMAIL ||
+    process.env.BREVO_SENDER_EMAIL ||
+    "toheedmalik321@gmail.com";
+
+const escapeHtml = (value) =>
+    String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+    }[ch]));
+
 // ==============================
 // Connect Database
 // ==============================
@@ -37,6 +71,16 @@ const app = express();
 if (!process.env.MONGO_URI) {
     console.log("❌ MONGO_URI Missing");
     process.exit(1);
+}
+
+// A weak/short JWT secret makes every session forgeable. Warn locally, and
+// refuse to boot in production with one.
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+    if (process.env.NODE_ENV === "production") {
+        console.error("❌ JWT_SECRET must be a random string of at least 32 characters");
+        process.exit(1);
+    }
+    console.warn("⚠️  JWT_SECRET is short/weak. Set a long random value before deploying.");
 }
 
 connectDB();
@@ -54,6 +98,59 @@ app.set("views", path.join(__dirname, "AI-CallHub", "views"));
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1); // Render/LB proxied HTTPS
+
+// ==============================
+// Security Headers (applied to every response, including static files)
+// ==============================
+
+// Content-Security-Policy with a per-request nonce.
+// Every inline <script> in the EJS views carries nonce="<%= cspNonce %>".
+// With a nonce present, browsers ignore 'unsafe-inline', so an injected
+// <script>...</script> cannot execute. 'unsafe-eval' is still required by the
+// Tailwind Play CDN's runtime compiler (it is removed from our own code, which
+// never uses eval/new Function).
+app.use((req, res, next) => {
+    const nonce = crypto.randomBytes(16).toString("base64");
+    res.locals.cspNonce = nonce;
+
+    const csp = [
+        "default-src 'self'",
+        `script-src 'self' 'nonce-${nonce}' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com https://download.agora.io`,
+        "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https:",
+        "media-src 'self' blob: https:",
+        "worker-src 'self' blob:",
+        "connect-src 'self' https: wss: ws:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'self'",
+        process.env.NODE_ENV === "production" ? "upgrade-insecure-requests" : "",
+    ]
+        .filter(Boolean)
+        .join("; ");
+
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
+    res.setHeader("X-DNS-Prefetch-Control", "off");
+    res.setHeader("X-XSS-Protection", "0");
+    res.setHeader("Content-Security-Policy", csp);
+    next();
+});
+
+// Locked-down CORS: same-origin by default, opt-in allowlist via env.
+app.use(require("./middlewares/cors"));
+
+// HSTS (only in production - breaks plain-http local dev)
+if (process.env.NODE_ENV === "production") {
+    app.use((req, res, next) => {
+        res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+        next();
+    });
+}
 
 // ==============================
 // Ensure uploads directory exists (Render/cloud has no persistent filesystem)
@@ -93,8 +190,17 @@ app.post(
     subscriptionRoutes.safepayWebhook
 );
 
-// Body size limits (block oversized-payload DoS)
-app.use(express.json({ limit: "1mb" }));
+// Body size limits (block oversized-payload DoS).
+// We also keep the raw body bytes so webhook providers (Telnyx Ed25519) can
+// verify a signature over the exact payload they sent.
+app.use(
+    express.json({
+        limit: "1mb",
+        verify: (req, res, buf) => {
+            if (buf && buf.length) req.rawBody = buf;
+        },
+    })
+);
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // NoSQL-injection guard (strips $-operators / dotted keys from body/query/params)
@@ -104,40 +210,32 @@ app.use(sanitize);
 // gzip every text response (HTML/CSS/JS/JSON/XML)
 app.use(compression());
 
-app.use(morgan("dev"));
+// Log the path only (never the query string) because recording URLs and
+// password-reset links carry sensitive tokens in the query.
+morgan.token("safe-path", (req) => req.path);
+app.use(morgan(":method :safe-path :status :response-time ms"));
 
 // ==============================
 // Rate Limiting (brute-force / abuse protection)
 // ==============================
 
-const { apiLimiter } = require("./middlewares/rateLimiter");
+const { apiLimiter, emailLimiter } = require("./middlewares/rateLimiter");
 app.use("/api", apiLimiter);
 app.use("/agent", apiLimiter);
 app.use("/telnyx", apiLimiter);
 
 // ==============================
-// Security Headers
+// Health check (used by Render / uptime monitors)
 // ==============================
 
-app.use((req, res, next) => {
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "SAMEORIGIN");
-    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
-    res.setHeader("X-XSS-Protection", "0");
-    next();
-});
-
-// ==============================
-// HSTS (only in production - breaks plain-http local dev)
-// ==============================
-
-if (process.env.NODE_ENV === "production") {
-    app.use((req, res, next) => {
-        res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-        next();
+app.get("/health", (req, res) => {
+    res.json({
+        success: true,
+        status: "ok",
+        uptime: process.uptime(),
+        timestamp: new Date().toISOString()
     });
-}
+});
 
 // ==============================
 // EJS Pages
@@ -268,12 +366,12 @@ app.get("/robots.txt", (req, res) => {
         "Disallow: /agents\n" +
         "Disallow: /chat\n" +
         "Disallow: /calls\n" +
-        "Sitemap: https://ai-call-agent-qlee.onrender.com/sitemap.xml\n"
+        `Sitemap: ${BASE_URL}/sitemap.xml\n`
     );
 });
 
 app.get("/sitemap.xml", (req, res) => {
-    const base = "https://ai-call-agent-qlee.onrender.com";
+    const base = BASE_URL;
     const pages = ["/", "/about", "/contact", "/plans", "/security", "/blog", "/privacy", "/terms", "/login", "/register"];
     const urls = pages
         .map((p) =>
@@ -289,37 +387,50 @@ app.get("/sitemap.xml", (req, res) => {
 // Landing page chat -> email
 // ==============================
 
-app.post("/api/landing-chat", express.json(), async (req, res) => {
+app.post("/api/landing-chat", emailLimiter, async (req, res) => {
 
     try {
 
         const { name, email, message } = req.body || {};
 
-        if (!email || !message) {
+        const emailValue = typeof email === "string" ? email.trim() : "";
+        const messageValue = typeof message === "string" ? message.trim() : "";
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailValue) || !messageValue) {
             return res.status(400).json({
                 success: false,
-                message: "Name, email and message are required"
+                message: "A valid email and message are required"
             });
         }
 
-        const displayName = (name && name.trim()) ? name.trim() : "Website visitor";
-        const replyTo = (email && typeof email === "string") ? email.trim() : "";
+        if (emailValue.length > 254 || messageValue.length > 5000 ||
+            (name && String(name).length > 120)) {
+            return res.status(400).json({
+                success: false,
+                message: "Input is too long"
+            });
+        }
+
+        const displayName = (name && String(name).trim())
+            ? String(name).trim()
+            : "Website visitor";
 
         const html = `
             <div style="font-family:Arial,Helvetica,sans-serif;padding:20px;max-width:600px">
                 <h2 style="color:#10b981;margin-bottom:16px">New inquiry from the website</h2>
-                <p><strong>Name:</strong> ${displayName.replace(/</g, "&lt;")}</p>
-                <p><strong>Email:</strong> ${replyTo.replace(/</g, "&lt;")}</p>
+                <p><strong>Name:</strong> ${escapeHtml(displayName)}</p>
+                <p><strong>Email:</strong> ${escapeHtml(emailValue)}</p>
                 <p style="margin-top:16px"><strong>Message:</strong></p>
-                <p style="background:#f3f4f6;padding:12px;border-radius:8px">${message.replace(/</g, "&lt;")}</p>
+                <p style="background:#f3f4f6;padding:12px;border-radius:8px">${escapeHtml(messageValue)}</p>
                 <p style="color:#6b7280;margin-top:20px">Sent automatically from the AI CallHub website chat widget.</p>
             </div>
         `;
 
         await sendMail({
-            from: process.env.BREVO_SENDER_EMAIL || "toheedmalik321@gmail.com",
-            to: "toheedmalik321@gmail.com",
-            subject: "Website chat: " + displayName.replace(/</g, "&lt;"),
+            from: process.env.BREVO_SENDER_EMAIL || CONTACT_EMAIL,
+            to: CONTACT_EMAIL,
+            replyTo: emailValue,
+            subject: "Website chat: " + displayName.replace(/[\r\n]+/g, " "),
             html
         });
 
@@ -354,6 +465,7 @@ app.use("/", realtimeRoutes);
 app.use("/", profileRoutes);
 app.use("/", subscriptionRoutes);
 app.use("/", telnyxWebRoutes.router);
+app.use("/", asteriskRoutes);
 // ==============================
 // 404 - Not Found
 // ==============================

@@ -1,5 +1,4 @@
 const mongoose = require("mongoose");
-const User = require("../models/user");
 const Call = require("../models/call");
 const Chat = require("../models/chat");
 const Agent = require("../models/agent");
@@ -17,7 +16,10 @@ const getDashboard = async (req, res) => {
         // Summary
         // ===========================
 
-        const totalUsers = await User.countDocuments();
+        const activeAgents = await Agent.countDocuments({
+            user: req.user.id,
+            isActive: true
+        });
 
         const totalCalls = await Call.countDocuments({
             user: req.user.id
@@ -45,7 +47,7 @@ const getDashboard = async (req, res) => {
 
         })
 
-        .select("customerName status createdAt")
+        .select("customerName phoneNumber status duration createdAt")
 
         .sort({
 
@@ -158,7 +160,7 @@ const todayChats = await Chat.countDocuments({
 const durationResult = await Call.aggregate([
 {
     $match: {
-    user: req.user.id
+    user: new mongoose.Types.ObjectId(req.user.id)
         }
 
     },
@@ -257,7 +259,7 @@ res.status(200).json({
 
     data: {
 
-        totalUsers,
+        activeAgents,
 
         totalCalls,
 
@@ -291,11 +293,11 @@ res.status(200).json({
 
 } catch (err) {
 
-    console.log(err);
+    console.error("[dashboard]", err && err.message ? err.message : err);
 
     res.status(500).json({
         success: false,
-        message: err.message
+        message: "Unable to load dashboard data. Please try again."
     });
 
 }

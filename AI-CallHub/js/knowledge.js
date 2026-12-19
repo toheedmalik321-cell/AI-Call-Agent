@@ -38,15 +38,13 @@ async function loadKnowledge() {
 
         const result = await response.json();
 
-        console.log("Knowledge API:", result);
-
         // Agar API error de
         if (!result.success) {
 
             knowledgeList.innerHTML = `
                 <div class="col-span-full text-center py-12">
                     <p class="text-red-400">
-                        ${result.message || "Unable to load knowledge"}
+                        ${escapeHtml(result.message || "Unable to load knowledge")}
                     </p>
                 </div>
             `;

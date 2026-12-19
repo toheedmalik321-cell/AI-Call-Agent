@@ -28,7 +28,7 @@
     <meta name="twitter:image" content="https://ai-call-agent-qlee.onrender.com/assets/favicon.png">
 
     <!-- Structured data -->
-    <script type="application/ld+json">
+    <script type="application/ld+json" nonce="<%= cspNonce %>">
     {
         "@context": "https://schema.org",
         "@type": "WebSite",
@@ -105,11 +105,11 @@
     <script src="/js/premium.js?v=5"></script>
 
     <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
-    <script>
+    <script nonce="<%= cspNonce %>">
         AOS.init();
     </script>
 
-    <script>
+    <script nonce="<%= cspNonce %>">
         (function () {
             var pre = document.getElementById('preloader');
             function hide() {
