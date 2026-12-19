@@ -56,7 +56,7 @@ const attachWebSocket = (server) => {
         socket.destroy();
     });
 
-    wss.on("connection", (ws) => {
+    wss.on("connection", (ws, req) => {
         let streamId = null;
         let ctx = null;
         let chunks = [];
@@ -65,9 +65,30 @@ const attachWebSocket = (server) => {
         let processing = false;
         let ended = false;
         let mediaFrames = 0;
-        let codec = "l16"; // default assumption; adjusted from media events
+        let codec = "pcmu"; // Telnyx default; auto-adjusted from first frame
+        let debug = [];
 
-        console.log("Telnyx media-stream socket connected");
+        const dbg = (msg) => {
+            const line = String(msg);
+            console.log("[telnyx-stream]", line);
+            debug.push(line);
+            if (debug.length > 20) debug.shift();
+        };
+
+        // Prefer the signed stream id from the URL (available immediately),
+        // not just from message payloads.
+        try {
+            const u = new URL(req.url, "http://localhost");
+            streamId = u.searchParams.get("stream") || null;
+            if (streamId) {
+                ctx = controller.activeCalls.get(streamId) || null;
+                dbg("connected stream=" + streamId + " ctx=" + !!ctx);
+            } else {
+                dbg("connected but no stream param");
+            }
+        } catch (_) {
+            dbg("connected url-parse-error");
+        }
 
         const MULAW_DECODE = (() => {
             const t = new Int16Array(256);
@@ -100,6 +121,7 @@ const attachWebSocket = (server) => {
         const flushTurn = async (reason) => {
             if (processing || ended) return;
             if (!ctx || chunks.length < 4) {
+                dbg("skip flush " + reason + " chunks=" + chunks.length + " ctx=" + !!ctx);
                 chunks = [];
                 silenceStartedAt = 0;
                 return;
@@ -111,16 +133,17 @@ const attachWebSocket = (server) => {
             processing = true;
 
             try {
-                console.log("Telnyx turn:", reason, "chunks=" + pcm.length);
+                dbg("turn " + reason + " chunks=" + pcm.length + " frames=" + mediaFrames);
                 const text = await telnyx.transcribeGemini(pcm);
                 if (text) {
-                    console.log("Customer said (telnyx):", text);
+                    dbg("stt: " + text);
                     await controller.processTurn(text, ctx);
                 } else {
-                    console.log("Telnyx STT: no speech recognized");
+                    dbg("stt: empty");
                 }
             } catch (err) {
                 console.error("Telnyx turn error:", err.message);
+                dbg("turn error: " + err.message);
             } finally {
                 processing = false;
             }
@@ -148,7 +171,13 @@ const attachWebSocket = (server) => {
             const evt = String(event.event || "").toLowerCase();
 
             if (evt === "connected" || evt === "start") {
-                console.log("Telnyx media-stream event:", evt, streamId || "", "keys=", Object.keys(event));
+                const mf = event.start && event.start.media_format;
+                if (mf && mf.encoding) {
+                    codec = String(mf.encoding).toLowerCase();
+                    dbg("media_format encoding=" + mf.encoding + " rate=" + (mf.sample_rate || "") + " ch=" + (mf.channels || ""));
+                } else {
+                    dbg("event " + evt + " keys=" + Object.keys(event).join(","));
+                }
                 return;
             }
 
@@ -164,19 +193,20 @@ const attachWebSocket = (server) => {
                     event.payload;
                 if (typeof payload === "string" && payload && ctx) {
                     let buf = Buffer.from(payload, "base64");
-                    // Auto-detect codec once: PCMU (mulaw) decodes to sane 16-bit PCM
-                    // levels; mis-decoded mulaw looks like random loud noise.
                     if (mediaFrames === 0) {
                         const asPcm = rms16(buf);
                         const asMu = rms16(decodeMuLaw(buf));
-                        // Heuristic: if treating as PCM is extremely "hot" but mulaw-decoded
-                        // is in normal speech range, it's mulaw.
-                        if (asPcm > 6000 && asMu < 4000) codec = "pcmu";
-                        console.log("Telnyx media first frame:", { codec, asPcm, asMu, bytes: buf.length, mediaKeys: Object.keys(event.media || event.audio || {}) });
+                        if (codec !== "l16" && asPcm > 6000 && asMu < 4000) codec = "pcmu";
+                        dbg("first frame codec=" + codec + " asPcm=" + Math.round(asPcm) + " asMu=" + Math.round(asMu) + " bytes=" + buf.length);
                     }
-                    if (codec === "pcmu") buf = decodeMuLaw(buf);
+                    if (codec.indexOf("pcmu") !== -1 || codec.indexOf("mulaw") !== -1) {
+                        buf = decodeMuLaw(buf);
+                    }
                     mediaFrames++;
 
+                    if (mediaFrames <= 2) {
+                        dbg("frame " + mediaFrames + " track=" + String((event.media && event.media.track) || "") + " rms=" + Math.round(rms16(buf)));
+                    }
                     chunks.push(buf);
 
                     // Simple energy-based end-of-turn detection (works even if VAD
