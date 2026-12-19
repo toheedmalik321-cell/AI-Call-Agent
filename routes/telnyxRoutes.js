@@ -69,9 +69,10 @@ const attachWebSocket = (server) => {
         let codec = ""; // resolved from start.media_format or first frame
         let turnStartedAt = 0;
         let debug = [];
+        const startedAt = Date.now();
 
         const dbg = (msg) => {
-            const line = String(msg);
+            const line = "+" + (Date.now() - startedAt) + "ms " + String(msg);
             console.log("[telnyx-stream]", line);
             debug.push(line);
             if (debug.length > 40) debug.shift();
@@ -298,17 +299,20 @@ const attachWebSocket = (server) => {
                     const mediaObj = event.media || event.audio || {};
                     const seq = Number(mediaObj.sequence_number != null ? mediaObj.sequence_number : (event.sequence_number != null ? event.sequence_number : 0)) || 0;
                     const ts = Number(mediaObj.timestamp != null ? mediaObj.timestamp : (event.timestamp != null ? event.timestamp : 0)) || 0;
-                    chunks.push({ seq, ts, buf });
 
-                    // Energy-based turn detection on decoded 16-bit PCM.
+                    // Energy-based turn detection on decoded 16-bit PCM. Only
+                    // buffer once speech starts; idle/silent frames must not
+                    // pile up into a 20-second "turn".
                     const level = rms16(buf);
                     const now = Date.now();
                     if (level > 250) {
                         if (!lastVoiceAt) turnStartedAt = now;
                         lastVoiceAt = now;
                         silenceStartedAt = 0;
-                    } else if (lastVoiceAt && !silenceStartedAt) {
-                        silenceStartedAt = now;
+                        chunks.push({ seq, ts, buf });
+                    } else if (lastVoiceAt) {
+                        if (!silenceStartedAt) silenceStartedAt = now;
+                        chunks.push({ seq, ts, buf }); // keep trailing silence
                     }
 
                     // Short, time-based cap. The old byte cap was ~24s for 8-bit

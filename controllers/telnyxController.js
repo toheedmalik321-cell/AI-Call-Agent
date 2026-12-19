@@ -25,11 +25,19 @@ Important instructions:
 // While the agent is speaking, inbound audio must not be fed to STT: otherwise
 // its own TTS is transcribed as fake customer turns ("hello") and every new
 // reply cancels the previous speak via stop:"current".
+// Fallback only. The real end of speech comes from Telnyx's `call.speak.ended`
+// webhook (see clearSpeaking below), so this estimate stays intentionally short.
 const estimateSpeakMs = (text) =>
-    Math.min(30000, Math.max(2500, String(text || "").length * 85 + 700));
+    Math.min(12000, Math.max(2000, String(text || "").length * 50 + 500));
 
 const markSpeaking = (ctx, text) => {
     if (ctx) ctx.speakingUntil = Date.now() + estimateSpeakMs(text);
+};
+
+const clearSpeaking = (callControlId) => {
+    for (const value of activeCalls.values()) {
+        if (value.callControlId === callControlId) value.speakingUntil = 0;
+    }
 };
 
 const isSpeaking = (ctx) =>
@@ -101,6 +109,11 @@ const webhook = async (req, res) => {
             await onAnswered(evt);
         } else if (evt.eventType === "call.hangup") {
             await onHangup(evt);
+        } else if (evt.eventType === "call.speak.ended") {
+            // Telnyx confirms exactly when TTS finished. Clear the STT mute as
+            // soon as it ends so the next customer question is captured at once.
+            console.log("Telnyx speak ended:", evt.callControlId);
+            clearSpeaking(evt.callControlId);
         }
     } catch (err) {
         console.error("Telnyx webhook error:", err.message);
