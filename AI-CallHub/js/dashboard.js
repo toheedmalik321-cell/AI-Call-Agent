@@ -441,7 +441,10 @@ if (startCallBtn) {
 
     startCallBtn.addEventListener("click", async () => {
 
-        // 1) Try a real phone call via Telnyx
+        // Real phone calls go through Telnyx only. There is no fallback
+        // provider: failures are shown instead of silently rerouting.
+        startCallBtn.disabled = true;
+
         try {
 
             const token = localStorage.getItem("token");
@@ -459,9 +462,9 @@ if (startCallBtn) {
 
             });
 
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
 
-            if (data && data.success) {
+            if (res.ok && data && data.success) {
 
                 showToast("📞 Calling your phone via Telnyx...", "success");
 
@@ -471,50 +474,27 @@ if (startCallBtn) {
 
             }
 
-        } catch (err) {
+            const message =
+                (data && data.message) ||
+                "Telnyx call failed. Check your Telnyx settings and try again.";
 
-            console.log(err);
+            showToast("❌ " + message, "error");
 
-        }
-
-        // 2) Telnyx not configured -> try Twilio
-        try {
-
-            const token = localStorage.getItem("token");
-
-            const res = await fetch("/start-call", {
-
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: "Bearer " + token
-                },
-
-                body: JSON.stringify({})
-
-            });
-
-            const data = await res.json();
-
-            if (data && data.success) {
-
-                showToast("📞 Calling your phone via Twilio...", "success");
-
-                if (window.setStatus) setStatus("Outbound call initiated...", "live");
-
-                return;
-
-            }
+            if (window.setStatus) setStatus("Call failed: " + message, "error");
 
         } catch (err) {
 
-            console.log(err);
+            console.error("Telnyx start-call failed:", err);
+
+            showToast("❌ Unable to start the call. Please try again.", "error");
+
+            if (window.setStatus) setStatus("Call failed", "error");
+
+        } finally {
+
+            startCallBtn.disabled = false;
 
         }
-
-        // 3) Telnyx & Twilio not configured -> browser voice lab
-        window.location.href = "/agora-call";
 
     });
 

@@ -117,7 +117,7 @@ const getLocalReply = (userMessage, agent, knowledgeText = "") => {
     ? "Welcome to " + company + ". "
     : "";
 
-  // ---- System-style greeting prompt (Agora greeting fallback) ----
+  // ---- System-style greeting prompt (phone-call greeting fallback) ----
   if (/(you are starting|new phone conversation|helpful assistant representing|open the call|start the sales)/i.test(msg)) {
     return prefix + "How can I help you today?";
   }

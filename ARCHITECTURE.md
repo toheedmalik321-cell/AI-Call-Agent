@@ -19,8 +19,8 @@ This document explains how the system is organized and how a request flows throu
                         └───┬─────────┬───────────┬───────────┬─────────┘
                             │         │           │           │
                ┌────────────▼──┐  ┌───▼─────────┐ │  ┌────────▼────────┐
-               │   MongoDB      │  │ Gemini/OpenAI│ │  │   Twilio Voice  │
-               │   (Mongoose)   │  │   (AI)       │ │  │  + Ngrok tunnel │
+               │   MongoDB      │  │ Gemini/OpenAI│ │  │   Telnyx Voice   │
+               │   (Mongoose)   │  │   (AI)       │ │  │  (Call Control) │
                └───────────────┘  └─────────────┘ │  └─────────────────┘
                                                    │    Stripe (payments)
                                                    ▼
@@ -29,7 +29,7 @@ This document explains how the system is organized and how a request flows throu
 
 **Three "personalities":**
 1. **Web/API** — browser ↔ Express ↔ MongoDB ↔ AI (auth, agents, calls, dashboard)
-2. **Voice** — Twilio ↔ Ngrok ↔ Express ↔ AI ↔ audio recording
+2. **Voice** — Telnyx ↔ signed webhooks ↔ Express ↔ AI ↔ media stream
 3. **Chat (real-time)** — WebSocket ↔ Express ↔ AI
 
 ---
@@ -48,7 +48,7 @@ models/
   ├── user.js                # User, JWT auth, verification
   ├── agent.js               # AI Sales Agent (role, company, greeting, active flag)
   ├── call.js                # Call record (customer, transcript, summary,
-  │                          #   status, duration, twilioCallSid, recordingUrl)
+  │                          #   status, duration, Telnyx call/session IDs)
   ├── knowledge.js           # Uploaded knowledge base entries
   ├── chat.js                # Chat messages
   └── chatSession.js         # Chat conversation sessions
@@ -56,13 +56,14 @@ models/
 controllers/                 # Business logic (thin layer between routes & services)
   ├── userController.js      # register / login / verify / profile
   ├── agentController.js     # CRUD agents
-  ├── callController.js      # CRUD calls + recording callback + audio stream
+  ├── callController.js      # CRUD calls + stored transcripts/summaries
   ├── dashboardController.js # dashboard statistics
   ├── knowledgeController.js # knowledge CRUD + upload
   ├── chatController.js      # chat endpoints
   ├── realtimeController.js  # WebSocket handlers
   ├── subscriptionController.js # Stripe plans/subscriptions
-  └── twilioController.js    # Twilio TwiML (voice flow)
+  ├── telnyxController.js    # Telnyx call control + signed webhooks
+  └── asteriskController.js  # Optional Asterisk/AMI calling
 
 services/                    # Reusable business/AI logic
   ├── aiService.js           # generateAIResponse() + generateCallSummary()
@@ -70,7 +71,7 @@ services/                    # Reusable business/AI logic
   ├── knowledgeService.js    # knowledge retrieval for grounding
   ├── pdfService.js          # PDF/DOCX text extraction (pdf-parse, mammoth)
   ├── emailService.js        # Nodemailer (verify/forgot password)
-  └── twilioService.js       # Twilio client helpers
+  └── telnyxService.js       # Telnyx REST client + media-stream auth
 
 routes/                      # Thin Express routers -> controllers
 middlewares/
@@ -103,53 +104,50 @@ AI-CallHub/                  # FRONTEND
 
 ---
 
-## 4. Voice Call Flow (Twilio + AI + Recording)
+## 4. Voice Call Flow (Telnyx + AI)
 
 ```
-User clicks "Call on Phone" in dashboard
+User clicks "Start AI Voice Call" in dashboard
    │
    ▼
-twilioController.startCall()
-   • client.calls.create({ to: MY_PHONE_NUMBER,
-                           url: NGROK_URL + "/voice?userId=...",
-                           record: true,
-                           recordingStatusCallback: NGROK_URL + "/api/calls/recording-callback" })
+POST /telnyx/start-call  (auth: Bearer JWT)
    │
    ▼
-Twilio rings YOUR phone ── on answer, calls back the `url` webhook
+telnyxController.startCall()
+   • telnyxService.makeOutboundCall({ to: MY_PHONE_NUMBER,
+                                      from: TELNYX_PHONE_NUMBER })
+   • correlation (userId / callId) is sent as base64 `client_state`
    │
    ▼
-twilioController.incomingCall()
-   • calls the phone number and answers it
-   • creates a Call record (status: "calling", twilioCallSid saved)
-   • builds TwiML: Agent greeting (<Say>) + <Gather input="speech"> to listen
+Telnyx rings YOUR phone from the purchased Telnyx number
    │
    ▼
-Customer speaks ── Twilio sends speech input (to /voice speech handler)
+Signed webhooks -> POST /telnyx/incoming
+   • Ed25519 signature verified (TELNYX_PUBLIC_KEY) before parsing
+   • call.answered -> onAnswered()
+       - loads the user's active agent
+       - creates a Call record (status: "calling", Telnyx IDs saved)
+       - speaks the AI greeting via Telnyx <Speak>
+       - opens a signed media-stream WebSocket for customer audio
+   │
+   ▼
+Customer speaks ── media stream -> Gemini transcription
    • aiService.generateAIResponse(customerText, agentRole, userId)
        - injects agent context + knowledge base into the prompt
        - calls Gemini (fallback: OpenAI)
-   • TwiML <Say> speaks the AI reply out loud
+   • Telnyx Speak plays the AI reply out loud
    │
    ▼
 Conversation continues until the user says goodbye / call ends
    │
    ▼
-When call "completed":
-   • twilioController builds final transcript
-   • aiService.generateCallSummary() -> 5-section summary saved on the Call
-   │
-   ▼
-Twilio finishes recording -> POST /api/calls/recording-callback
-   • matches by twilioCallSid
-   • saves recordingUrl on the Call
-   │
-   ▼
-User opens Call Details page -> <audio> player UI
-   • audio src = /api/calls/:id/recording?token=<JWT>
-   • callController.streamRecording() fetches media from Twilio (with auth)
-     and streams it to the browser
+call.hangup -> onHangup()
+   • transcript + 5-section summary saved on the Call
+   • status -> "completed", duration recorded
 ```
+
+Recordings are intentionally disabled in the Telnyx outbound profile;
+call details therefore show transcript and summary, not audio playback.
 
 ---
 
@@ -199,9 +197,9 @@ customerMessage, aiReply, transcript, callSummary   String
 status         String   (completed / failed / pending / calling)
 duration       Number
 startedAt / endedAt      Date
-twilioCallSid  String
-recordingSid   String
-recordingUrl   String
+provider                String   (telnyx / asterisk)
+telnyxCallControlId     String
+telnyxCallSessionId     String
 ```
 
 **Agent**

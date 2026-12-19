@@ -30,17 +30,22 @@ services:
         sync: false
       - key: OPENAI_API_KEY
         sync: false
-      - key: TWILIO_ACCOUNT_SID
+      # --- Telnyx real phone calls (set in Render dashboard) ---
+      - key: TELNYX_API_KEY
         sync: false
-      - key: TWILIO_AUTH_TOKEN
+      - key: TELNYX_CONNECTION_ID
         sync: false
-      - key: TWILIO_PHONE_NUMBER
+      - key: TELNYX_PHONE_NUMBER
         sync: false
+      - key: TELNYX_PUBLIC_KEY
+        sync: false
+      # Base URL only - code appends /telnyx/incoming
+      - key: TELNYX_WEBHOOK_URL
+        sync: false
+      # Destination number that receives calls (your own mobile, E.164)
       - key: MY_PHONE_NUMBER
         sync: false
-      - key: AGORA_APP_ID
-        sync: false
-      - key: AGORA_APP_CERTIFICATE
+      - key: APP_URL
         sync: false
       - key: EMAIL_USER
         sync: false

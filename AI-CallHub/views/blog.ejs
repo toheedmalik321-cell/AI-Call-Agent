@@ -40,7 +40,7 @@
                 </div>
                 <h2 class="font-display text-xl font-semibold mb-3">How we built an AI voice agent that actually answers the phone</h2>
                 <p class="text-slate-400 text-sm leading-relaxed mb-4">
-                    When we started building AI CallHub, the goal was simple: create something that picks up the phone and talks naturally — not a robotic IVR menu. We combined OpenAI for understanding, ElevenLabs for voice, and Agora for real-time calling. Here's what we learned along the way, the problems we hit, and how it all came together.
+                    When we started building AI CallHub, the goal was simple: create something that picks up the phone and talks naturally — not a robotic IVR menu. We combined OpenAI for understanding, ElevenLabs for voice, and Telnyx for real phone calls. Here's what we learned along the way, the problems we hit, and how it all came together.
                 </p>
                 <p class="text-slate-400 text-sm leading-relaxed mb-5">
                     The biggest surprise was latency. Getting a response from the LLM fast enough that the caller doesn't notice a pause took a lot of tuning — streaming responses, pre-loading voice samples, and cutting unnecessary middleware. Voice quality was the other challenge: ElevenLabs sounds incredible, but getting interruptions ("sorry, can you repeat that?") to work naturally took iteration.

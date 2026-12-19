@@ -16,10 +16,10 @@ AI CallHub is a full-stack web application that lets businesses create **AI sale
 - Upload **PDF / DOCX** documents
 - AI searches + answers strictly from your uploaded knowledge (grounded answers, no hallucinations of facts)
 
-### 📞 Live Voice Calls (Twilio)
+### 📞 Live Voice Calls (Telnyx)
 - One-click call from the dashboard to your phone
 - Two-way AI + customer conversation with real-time transcription
-- **Audio recording** of the whole call, playable in the browser
+- Signed webhooks + real-time media-stream audio
 
 ### 🧠 AI Call Summary
 - After every call, AI auto-generates a 5-section summary:
@@ -48,7 +48,7 @@ AI CallHub is a full-stack web application that lets businesses create **AI sale
 | Backend    | Node.js + Express |
 | Database   | MongoDB + Mongoose |
 | AI         | Google Gemini (primary) + OpenAI (fallback) |
-| Voice      | Twilio Voice + Ngrok |
+| Voice      | Telnyx Voice / Call Control |
 | Chat       | WebSocket (`ws`) |
 | Payments   | Stripe (mock/live) |
 | Frontend   | EJS + Tailwind CSS + Chart.js |
@@ -81,8 +81,8 @@ ai-call-agent/
 - **Node.js** v18+ (v22 recommended) — [nodejs.org](https://nodejs.org)
 - **MongoDB** — [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) (free tier)
 - **Gemini API Key** — [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
-- **Twilio account** + a verified phone number — [console.twilio.com](https://console.twilio.com)
-- **Ngrok** (expose local server for Twilio webhooks) — [ngrok.com](https://ngrok.com)
+- **Telnyx account** + a Voice/Call Control number and API key — [portal.telnyx.com](https://portal.telnyx.com)
+- (Local webhook testing only) **Ngrok** — [ngrok.com](https://ngrok.com)
 
 ### 2️⃣ Clone & Install
 ```bash
@@ -99,7 +99,7 @@ Copy-Item .env.example .env
 # Linux / macOS
 cp .env.example .env
 ```
-Then edit `.env` and fill in your keys (MongoDB URI, Gemini key, Twilio keys...).
+Then edit `.env` and fill in your keys (MongoDB URI, Gemini key, Telnyx keys...).
 
 ### 4️⃣ Start the Server
 ```bash
@@ -109,14 +109,29 @@ npm start       # production
 ```
 Server runs at **http://localhost:3000**
 
-### 5️⃣ Expose to Twilio (for voice calls)
-In a **second terminal**:
-```bash
-ngrok http 3000
-```
-Copy the generated `https://xxx.ngrok-free.app` URL into your `.env` as `NGROK_URL`, then **restart** the server.
+### 5️⃣ Configure Telnyx (for real phone calls)
+In your Telnyx Voice API application, set the webhook to:
 
-> ⚠️ On the **Twilio free trial**, calls only work to **verified numbers** (your `MY_PHONE_NUMBER` must be verified in the Twilio console). Upgrade your account or verify the number to call any phone.
+```
+https://your-domain.com/telnyx/incoming   (POST, API v2)
+```
+
+Then set these in `.env` / Render:
+
+```env
+TELNYX_API_KEY=...
+TELNYX_CONNECTION_ID=...
+TELNYX_PHONE_NUMBER=+1xxxxxxxxxx   # the number you bought (caller ID)
+MY_PHONE_NUMBER=+92xxxxxxxxxxxx    # destination number that should ring
+TELNYX_WEBHOOK_URL=https://your-domain.com   # base URL only, no path
+TELNYX_PUBLIC_KEY=...              # Ed25519 public key for signature checks
+```
+
+`TELNYX_WEBHOOK_URL` must be the **base URL** — the app appends `/telnyx/incoming` itself.
+Incoming webhooks are rejected unless the Ed25519 signature verifies.
+
+> For local testing you can tunnel with `ngrok http 3000` and use that URL as
+> `TELNYX_WEBHOOK_URL`, but the Telnyx dashboard webhook must point to the same URL.
 
 ### 6️⃣ Create an Admin (user management)
 
@@ -135,29 +150,26 @@ server). Log out/in afterwards so the JWT picks up the new flag.
 ## 📞 How Voice Calls Work (Flow)
 
 ```
-You click "Call" in the dashboard
+You click "Start AI Voice Call" in the dashboard
         │
         ▼
-Express → Twilio API -> places CALL to your phone
+POST /telnyx/start-call  → Telnyx places a call to your phone
         │
         ▼
-Twilio hits webhook:  /voice?userId=...   (via Ngrok)
+Telnyx POSTs signed events to /telnyx/incoming
         │
         ▼
-TwiML plays Agent greeting → listens → you speak
+call.answered → AI greeting spoken → media stream opens
         │
         ▼
-Transcription → sent to Gemini/OpenAI → AI reply spoken back
+Your speech → Gemini transcription → AI reply spoken back
         │
         ▼
-On "completed": AI Call Summary generated + saved
-        │
-        ▼
-Recording (enabled) → forwarded to /api/calls/recording-callback
-        │
-        ▼
-Saved to Call (recordingUrl) → playable on the Call Details page
+call.hangup → transcript + AI summary saved on the Call
 ```
+
+Real phone calls are handled only by Telnyx. Recordings are disabled in the
+Telnyx outbound profile, so call details show transcript and summary, not audio.
 
 ---
 
@@ -171,11 +183,10 @@ Saved to Call (recordingUrl) → playable on the Call Details page
 | GET  | `/api/agents` | List my agents |
 | POST | `/api/calls` | Create a browser "AI call" |
 | GET  | `/api/calls` | List my calls |
-| GET  | `/api/calls/:id` | Single call (summary, recordingUrl) |
-| POST | `/api/calls/recording-callback` | Twilio recording webhook |
-| GET  | `/api/calls/:id/recording?token=` | Stream call audio |
+| GET  | `/api/calls/:id` | Single call (transcript + summary) |
+| POST | `/telnyx/start-call` | Start a real phone call via Telnyx |
+| POST | `/telnyx/incoming` | Signed Telnyx call-event webhook |
 | GET  | `/api/dashboard/stats` | Chart data (weekly + status) |
-| POST | `/voice` | Twilio TwiML (incoming call) |
 
 ---
 

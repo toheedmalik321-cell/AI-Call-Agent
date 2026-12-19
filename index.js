@@ -27,8 +27,6 @@ const aiRoutes = require("./routes/aiRoutes");
 const agentRoutes = require("./routes/agentRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const knowledgeRoutes = require("./routes/knowledgeRoutes");
-const twilioRoutes = require("./routes/twilioRoutes");
-const agoraRoutes = require("./routes/agoraRoutes");
 const chatRoutes = require("./routes/chatRoutes");
 const realtimeRoutes = require("./routes/realtimeRoutes");
 const profileRoutes = require("./routes/profileRoutes");
@@ -115,7 +113,7 @@ app.use((req, res, next) => {
 
     const csp = [
         "default-src 'self'",
-        `script-src 'self' 'nonce-${nonce}' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com https://download.agora.io`,
+        `script-src 'self' 'nonce-${nonce}' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com`,
         "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com",
         "font-src 'self' data: https://fonts.gstatic.com",
         "img-src 'self' data: blob: https:",
@@ -307,10 +305,6 @@ app.get("/voice", (req, res) => {
     res.render("voice");
 });
 
-app.get("/agora-call", (req, res) => {
-    res.render("agora-call");
-});
-
 app.get("/verify-pending", (req, res) => {
     res.render("verify-pending");
 });
@@ -458,8 +452,6 @@ app.use("/", aiRoutes);
 app.use("/", agentRoutes);
 app.use("/", dashboardRoutes);
 app.use("/", knowledgeRoutes);
-app.use("/", twilioRoutes);
-app.use("/", agoraRoutes);
 app.use("/", chatRoutes);
 app.use("/", realtimeRoutes);
 app.use("/", profileRoutes);

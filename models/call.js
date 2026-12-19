@@ -45,31 +45,12 @@ const callSchema = new mongoose.Schema(
     },
 
     // ==========================
-    // Twilio Call Recording
-    // ==========================
-
-    twilioCallSid: {
-        type: String,
-        default: ""
-    },
-
-    recordingSid: {
-        type: String,
-        default: ""
-    },
-
-    recordingUrl: {
-        type: String,
-        default: ""
-    },
-
-    // ==========================
     // Call Provider / Telnyx
     // ==========================
 
     provider: {
         type: String,
-        default: "twilio" // "twilio" | "telnyx" | "agora"
+        default: "telnyx" // "telnyx" | "asterisk"
     },
 
     telnyxCallControlId: {
