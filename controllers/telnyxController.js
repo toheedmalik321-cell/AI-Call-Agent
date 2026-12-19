@@ -22,6 +22,21 @@ Important instructions:
 - Do NOT invent a name for yourself and never output placeholder text or brackets.
 - Say a short greeting (1-2 sentences) as a helpful assistant, then ask one simple opening question.`;
 
+// While the agent is speaking, inbound audio must not be fed to STT: otherwise
+// its own TTS is transcribed as fake customer turns ("hello") and every new
+// reply cancels the previous speak via stop:"current".
+const estimateSpeakMs = (text) =>
+    Math.min(30000, Math.max(2500, String(text || "").length * 85 + 700));
+
+const markSpeaking = (ctx, text) => {
+    if (ctx) ctx.speakingUntil = Date.now() + estimateSpeakMs(text);
+};
+
+const isSpeaking = (ctx) =>
+    Boolean(ctx && ctx.speakingUntil && Date.now() < ctx.speakingUntil);
+
+const isEnded = (ctx) => Boolean(ctx && ctx.ended);
+
 // Signed media-stream URL: Telnyx echoes the query string back on connect so
 // the WebSocket handler can verify the HMAC before accepting the socket.
 const wsUrl = (streamId) => telnyx.mediaStreamUrl(streamId);
@@ -155,6 +170,7 @@ const onAnswered = async (evt) => {
         // Speak the greeting, then open the media stream for STT. Speak uses a
         // valid Telnyx TTS voice id (see services/telnyxService.sendSpeak).
         await telnyx.sendSpeak(evt.callControlId, greeting);
+        markSpeaking(activeCalls.get(streamId), greeting);
         await telnyx.sendMediaStreamStart(evt.callControlId, streamId, wsUrl(streamId));
 
     } catch (err) {
@@ -197,7 +213,8 @@ const onHangup = async (evt) => {
 
 const processTurn = async (text, ctx) => {
     try {
-        const { callId, callControlId, userId, streamId, role } = ctx;
+        if (isEnded(ctx)) return;
+        const { callId, callControlId, userId, role } = ctx;
 
         // End-of-call detection
         const lower = (text || "").toLowerCase();
@@ -209,6 +226,7 @@ const processTurn = async (text, ctx) => {
         const previousTranscript = call.transcript || "";
 
         if (shouldEnd) {
+            ctx.ended = true;
             const goodbye = await generateAIResponse(text, role, userId, null, previousTranscript, "call");
 
             const updatedTranscript = previousTranscript + `\n\nCustomer:\n${text}\n\nAI:\n${goodbye}\n\n`;
@@ -227,10 +245,15 @@ const processTurn = async (text, ctx) => {
                 .then((summary) => Call.findByIdAndUpdate(callId, { callSummary: summary }))
                 .catch((e) => console.error("Telnyx summary error:", e.message));
 
+            markSpeaking(ctx, goodbye);
             await telnyx.sendSpeak(callControlId, goodbye);
             setTimeout(() => telnyx.sendHangup(callControlId).catch(() => {}), goodbye.length * 80 + 1500);
 
-            activeCalls.delete(streamId);
+            // ctx is stored by generated stream id; remove by value, not by a
+            // non-existent ctx.streamId field.
+            for (const [key, value] of activeCalls.entries()) {
+                if (value === ctx || String(value.callId) === String(callId)) activeCalls.delete(key);
+            }
 
         } else {
             const aiReply = await generateAIResponse(text, role, userId, null, previousTranscript, "call");
@@ -246,6 +269,7 @@ const processTurn = async (text, ctx) => {
                 duration
             });
 
+            markSpeaking(ctx, aiReply);
             await telnyx.sendSpeak(callControlId, aiReply);
         }
 
@@ -256,6 +280,8 @@ const processTurn = async (text, ctx) => {
 
 module.exports = {
     activeCalls,
+    isSpeaking,
+    isEnded,
     startCall,
     webhook,
     onAnswered,

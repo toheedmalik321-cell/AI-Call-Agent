@@ -153,7 +153,7 @@ const attachWebSocket = (server) => {
         };
 
         const flushTurn = async (reason) => {
-            if (processing || ended) return;
+            if (processing || ended || controller.isEnded(ctx)) return;
             if (!ctx || chunks.length < 4) {
                 dbg("skip flush " + reason + " chunks=" + chunks.length + " ctx=" + !!ctx);
                 chunks = [];
@@ -161,7 +161,12 @@ const attachWebSocket = (server) => {
                 return;
             }
 
-            const pcm = chunks;
+            // Telnyx does not guarantee media frame order. Sort before building
+            // the WAV so Gemini hears words in the right sequence.
+            const ordered = chunks.slice().sort(
+                (a, b) => (a.seq - b.seq) || (a.ts - b.ts)
+            );
+            const pcm = ordered.map((f) => f.buf);
             chunks = [];
             silenceStartedAt = 0;
             turnStartedAt = 0;
@@ -257,6 +262,17 @@ const attachWebSocket = (server) => {
                     (event.audio && event.audio.payload) ||
                     event.payload;
                 if (typeof payload === "string" && payload && ctx) {
+                    // Ignore audio while the agent is talking. Otherwise its own
+                    // TTS becomes fake "Customer: Hello" turns and each new reply
+                    // cuts off the previous one.
+                    if (controller.isSpeaking(ctx) || controller.isEnded(ctx)) {
+                        chunks = [];
+                        lastVoiceAt = 0;
+                        silenceStartedAt = 0;
+                        turnStartedAt = 0;
+                        return;
+                    }
+
                     let buf = Buffer.from(payload, "base64");
                     if (mediaFrames === 0) {
                         const asPcm = rms16(buf);
@@ -279,7 +295,10 @@ const attachWebSocket = (server) => {
                     if (mediaFrames <= 2) {
                         dbg("frame " + mediaFrames + " track=" + String((event.media && event.media.track) || "") + " rms=" + Math.round(rms16(buf)));
                     }
-                    chunks.push(buf);
+                    const mediaObj = event.media || event.audio || {};
+                    const seq = Number(mediaObj.sequence_number != null ? mediaObj.sequence_number : (event.sequence_number != null ? event.sequence_number : 0)) || 0;
+                    const ts = Number(mediaObj.timestamp != null ? mediaObj.timestamp : (event.timestamp != null ? event.timestamp : 0)) || 0;
+                    chunks.push({ seq, ts, buf });
 
                     // Energy-based turn detection on decoded 16-bit PCM.
                     const level = rms16(buf);

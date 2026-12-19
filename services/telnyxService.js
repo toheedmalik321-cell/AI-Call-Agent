@@ -146,7 +146,9 @@ const sendMediaStreamStart = async (callControlId, streamId, wsUrl) => {
         {
             stream_url: wsUrl,
             stream_track: "inbound_track",
-            stream_codec: "L16"
+            // G.711 PCMU; Telnyx can transcode PCMA->PCMU. L16 is not a valid
+            // streaming_start codec and caused a wasted first attempt.
+            stream_codec: "PCMU"
         },
         {
             stream_url: wsUrl,
