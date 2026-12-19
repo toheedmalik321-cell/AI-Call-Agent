@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Agent = require("../models/agent");
 const Call = require("../models/call");
 const { generateAIResponse, generateCallSummary } = require("../services/aiService");
@@ -101,10 +102,12 @@ const onAnswered = async (evt) => {
             evt.customHeaders["X-UserId"] ||
             "";
 
-        // Locate the active agent for this user (or the first active agent)
+        // Locate the active agent for this user (or the first active agent).
+        // A malformed client_state must never abort the call: an invalid
+        // ObjectId would otherwise throw a CastError and kill onAnswered.
         let agent = null;
-        if (userId) {
-            agent = await Agent.findOne({ user: userId, isActive: true });
+        if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+            agent = await Agent.findOne({ user: userId, isActive: true }).catch(() => null);
         }
         if (!agent) {
             agent = await Agent.findOne({ isActive: true });
