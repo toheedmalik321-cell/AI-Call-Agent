@@ -323,7 +323,7 @@ const attachWebSocket = (server) => {
                     }
 
                     const silenceMs = silenceStartedAt ? (now - silenceStartedAt) : 0;
-                    if (chunks.length >= 6 && lastVoiceAt && silenceMs > 1000) {
+                    if (chunks.length >= 4 && lastVoiceAt && silenceMs > 700) {
                         await flushTurn("silence");
                     }
                 }

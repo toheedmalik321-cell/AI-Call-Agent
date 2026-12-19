@@ -3,7 +3,11 @@ const path = require("path");
 
 const Knowledge = require("../models/knowledge");
 const { extractText } = require("../services/pdfService");
-const { verifyFileSignature } = require("../services/fileSignature");
+const {
+  detectFileType,
+  typeFromExtension,
+  typeFromMimetype
+} = require("../services/fileSignature");
 
 const UPLOADS_DIR = path.resolve(__dirname, "..", "uploads");
 
@@ -58,12 +62,18 @@ const uploadKnowledge = async (req, res) => {
   const filePath = req.file.path;
 
   try {
-    const validSignature = await verifyFileSignature(
-      filePath,
-      req.file.mimetype
-    );
+    // Trust magic bytes, not the browser mimetype. The client extension and
+    // mimetype (when known) must agree with what the file actually is.
+    const detected = await detectFileType(filePath);
+    const extType = typeFromExtension(req.file.originalname);
+    const mimeType = typeFromMimetype(req.file.mimetype);
 
-    if (!validSignature) {
+    if (
+      !detected ||
+      !extType ||
+      detected !== extType ||
+      (mimeType && mimeType !== detected)
+    ) {
       await removeUploadedFile(filePath);
       return res.status(400).json({
         success: false,
@@ -71,7 +81,7 @@ const uploadKnowledge = async (req, res) => {
       });
     }
 
-    const fileText = await extractText(filePath, req.file.mimetype);
+    const fileText = await extractText(filePath, detected);
 
     if (!fileText || !fileText.trim()) {
       await removeUploadedFile(filePath);

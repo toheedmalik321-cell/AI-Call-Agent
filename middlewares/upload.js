@@ -23,9 +23,10 @@ const fileFilter = (req, file, cb) => {
     const allowedTypes = [
 
         "application/pdf",
-
+        "application/x-pdf",
+        "application/octet-stream",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-
+        "application/msword",
         "text/plain"
 
     ];

@@ -111,8 +111,62 @@ const makeOutboundCall = async ({ to, from, userId, callId }) => {
 // Call Control commands
 // ==========================================
 
+// Telnyx TTS is an English voice: digits and abbreviations are pronounced
+// badly ("1,200" / "PKR"). Convert them to speakable English before sending.
+const SPEECH_ONES = [
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
+    "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+    "sixteen", "seventeen", "eighteen", "nineteen"
+];
+const SPEECH_TENS = [
+    "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+    "eighty", "ninety"
+];
+
+const numberToWords = (value) => {
+    let n = Math.floor(Number(value));
+    if (!Number.isFinite(n) || n < 0) return String(value);
+    if (n === 0) return "zero";
+
+    const under1000 = (x) => {
+        const words = [];
+        if (x >= 100) {
+            words.push(SPEECH_ONES[Math.floor(x / 100)] + " hundred");
+            x %= 100;
+        }
+        if (x >= 20) {
+            const ten = SPEECH_TENS[Math.floor(x / 10)];
+            words.push(x % 10 ? ten + "-" + SPEECH_ONES[x % 10] : ten);
+        } else if (x > 0) {
+            words.push(SPEECH_ONES[x]);
+        }
+        return words.join(" ");
+    };
+
+    const parts = [];
+    const billion = Math.floor(n / 1e9); n %= 1e9;
+    const million = Math.floor(n / 1e6); n %= 1e6;
+    const thousand = Math.floor(n / 1e3); n %= 1e3;
+    if (billion) parts.push(under1000(billion) + " billion");
+    if (million) parts.push(under1000(million) + " million");
+    if (thousand) parts.push(under1000(thousand) + " thousand");
+    if (n) parts.push(under1000(n));
+    return parts.join(" ");
+};
+
+const normalizeForSpeech = (text) =>
+    String(text || "")
+        .replace(/\bPKR\b/gi, "Pakistani rupees")
+        .replace(/\bUSD\b/gi, "US dollars")
+        .replace(/\$/g, "")
+        .replace(/\b\d+(?:,\d{3})*(?:\.\d+)?\b/g, (m) => numberToWords(m.replace(/,/g, "")))
+        .replace(/%/g, " percent")
+        .replace(/[#*`_~\[\]<>{}|]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
 const sendSpeak = async (callControlId, text, voice) => {
-    const payload = String(text || "").trim().substring(0, 600);
+    const payload = normalizeForSpeech(text).substring(0, 600);
     if (!payload) return { skipped: true };
 
     // Telnyx Call Control speak expects `payload` + `payload_type:"text"` and a
