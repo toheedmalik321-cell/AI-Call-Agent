@@ -20,6 +20,20 @@ const getGeminiClient = (usage = "chat") => {
     : null;
 };
 
+// Phone replies need low latency; chat keeps the standard model.
+const generateGemini = async (ai, models, contents) => {
+  let lastError = null;
+  for (const model of models) {
+    try {
+      return await ai.models.generateContent({ model, contents });
+    } catch (err) {
+      lastError = err;
+      console.warn("[ai] model", model, "failed:", err.message);
+    }
+  }
+  throw lastError || new Error("No Gemini model available");
+};
+
 const createOpenAIClient = (usage = "chat") => {
   const key =
     usage === "call"
@@ -481,13 +495,13 @@ Reply with ONLY the words the AI should say, with no extra notes or explanation.
 
       try {
 
-        const response = await ai.models.generateContent({
-
-          model: "gemini-2.5-flash",
-
-          contents: fullPrompt,
-
-        });
+        const response = await generateGemini(
+          ai,
+          usage === "call"
+            ? ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+            : ["gemini-2.5-flash"],
+          fullPrompt
+        );
 
         const text =
           response.candidates?.[0]?.content?.parts?.[0]?.text ||

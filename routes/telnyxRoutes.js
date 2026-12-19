@@ -176,12 +176,14 @@ const attachWebSocket = (server) => {
 
             try {
                 dbg("turn " + reason + " chunks=" + pcm.length + " frames=" + mediaFrames);
+                const sttStartedAt = Date.now();
                 const text = await telnyx.transcribeGemini(pcm);
+                const sttMs = Date.now() - sttStartedAt;
                 if (text) {
-                    dbg("stt: " + text);
+                    dbg("stt " + sttMs + "ms: " + text);
                     await controller.processTurn(text, ctx);
                 } else {
-                    dbg("stt: empty");
+                    dbg("stt empty " + sttMs + "ms");
                 }
             } catch (err) {
                 console.error("Telnyx turn error:", err.message);
@@ -324,7 +326,7 @@ const attachWebSocket = (server) => {
                     }
 
                     const silenceMs = silenceStartedAt ? (now - silenceStartedAt) : 0;
-                    if (chunks.length >= 4 && lastVoiceAt && silenceMs > 700) {
+                    if (chunks.length >= 3 && lastVoiceAt && silenceMs > 500) {
                         await flushTurn("silence");
                     }
                 }

@@ -258,7 +258,9 @@ const processTurn = async (text, ctx) => {
 
         if (shouldEnd) {
             ctx.ended = true;
+            const aiStartedAt = Date.now();
             const goodbye = await generateAIResponse(text, role, userId, null, previousTranscript, "call");
+            console.log("Telnyx AI timing (goodbye):", { callId, aiMs: Date.now() - aiStartedAt });
 
             const updatedTranscript = previousTranscript + `\n\nCustomer:\n${text}\n\nAI:\n${goodbye}\n\n`;
             const duration = Math.round((Date.now() - new Date(call.startedAt).getTime()) / 1000);
@@ -287,7 +289,9 @@ const processTurn = async (text, ctx) => {
             }
 
         } else {
+            const aiStartedAt = Date.now();
             const aiReply = await generateAIResponse(text, role, userId, null, previousTranscript, "call");
+            console.log("Telnyx AI timing:", { callId, aiMs: Date.now() - aiStartedAt });
 
             const updatedTranscript = previousTranscript + `\n\nCustomer:\n${text}\n\nAI:\n${aiReply}\n\n`;
             const duration = Math.round((Date.now() - new Date(call.startedAt).getTime()) / 1000);

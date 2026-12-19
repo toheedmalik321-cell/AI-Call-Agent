@@ -277,27 +277,31 @@ const transcribeGemini = async (pcmChunks) => {
     if (!ai) return "";
 
     const wavBase64 = buildWavBase64(pcmChunks);
+    const startedAt = Date.now();
 
-    try {
-        const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
-            contents: [
-                {
-                    role: "user",
-                    parts: [
-                        { text: "Transcribe this phone-call audio exactly as spoken. Output ONLY the spoken words with no extra notes." },
-                        { inlineData: { mimeType: "audio/wav", data: wavBase64 } }
-                    ]
-                }
+    const contents = [
+        {
+            role: "user",
+            parts: [
+                { text: "Transcribe this phone-call audio exactly as spoken. Output ONLY the spoken words with no extra notes." },
+                { inlineData: { mimeType: "audio/wav", data: wavBase64 } }
             ]
-        });
-        const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        console.log("Transcription:", text);
-        return text.trim();
-    } catch (err) {
-        console.error("Gemini transcription error:", err.message);
-        return "";
+        }
+    ];
+
+    // Flash Lite is noticeably faster for short call audio. Fall back to the
+    // standard model if the key/project does not expose it.
+    for (const model of ["gemini-2.5-flash-lite", "gemini-2.5-flash"]) {
+        try {
+            const response = await ai.models.generateContent({ model, contents });
+            const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            console.log("Transcription:", text, "(" + (Date.now() - startedAt) + "ms, " + model + ")");
+            return text.trim();
+        } catch (err) {
+            console.warn("[stt] model", model, "failed:", err.message);
+        }
     }
+    return "";
 };
 
 // ==========================================
