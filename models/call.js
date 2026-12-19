@@ -86,6 +86,13 @@ const callSchema = new mongoose.Schema(
 
     endedAt: {
         type: Date
+    },
+
+    // Safe, non-sensitive diagnostics from the Telnyx media-stream socket.
+    // Used only to confirm audio/STT flow when Render logs are unavailable.
+    streamDebug: {
+        type: [String],
+        default: []
     }
 
 },

@@ -7,6 +7,7 @@ const auth = require("../middlewares/auth");
 const telnyxWebhook = require("../middlewares/telnyxWebhook");
 const controller = require("../controllers/telnyxController");
 const telnyx = require("../services/telnyxService");
+const Call = require("../models/call");
 
 // ==========================================
 // Routes
@@ -65,14 +66,24 @@ const attachWebSocket = (server) => {
         let processing = false;
         let ended = false;
         let mediaFrames = 0;
-        let codec = "pcmu"; // Telnyx default; auto-adjusted from first frame
+        let codec = ""; // resolved from start.media_format or first frame
         let debug = [];
 
         const dbg = (msg) => {
             const line = String(msg);
             console.log("[telnyx-stream]", line);
             debug.push(line);
-            if (debug.length > 20) debug.shift();
+            if (debug.length > 40) debug.shift();
+        };
+
+        const persistDebug = async () => {
+            try {
+                if (ctx && ctx.callId && debug.length) {
+                    await Call.findByIdAndUpdate(ctx.callId, { streamDebug: debug });
+                }
+            } catch (_) {
+                // Diagnostics must never affect the call.
+            }
         };
 
         // Prefer the signed stream id from the URL (available immediately),
@@ -146,6 +157,7 @@ const attachWebSocket = (server) => {
                 dbg("turn error: " + err.message);
             } finally {
                 processing = false;
+                await persistDebug();
             }
         };
 
@@ -157,15 +169,44 @@ const attachWebSocket = (server) => {
                 return;
             }
 
-            const sid =
+            const eventSid =
                 event.stream_id ||
                 (event.payload && event.payload.stream_id) ||
                 (event.stream && event.stream.stream_id) ||
                 (event.start && event.start.stream_id);
-            if (sid) {
-                streamId = sid;
-                ctx = controller.activeCalls.get(streamId) || null;
-                if (!ctx) console.warn("Telnyx media-stream: no active call for", streamId);
+
+            // IMPORTANT: Telnyx sends its own UUID as stream_id in frames. Do not
+            // overwrite our signed `ai-<callId>` stream id with it. Context is
+            // already resolved from the signed query string at connect time.
+            if (!ctx && eventSid) {
+                const mapped = controller.activeCalls.get(eventSid) || null;
+                if (mapped) {
+                    ctx = mapped;
+                    streamId = eventSid;
+                    dbg("ctx resolved from event stream_id");
+                } else {
+                    const state =
+                        (event.start && event.start.client_state) ||
+                        (event.payload && event.payload.client_state) ||
+                        event.client_state;
+                    if (typeof state === "string" && state) {
+                        try {
+                            const decoded = JSON.parse(Buffer.from(state, "base64").toString("utf8"));
+                            if (decoded && decoded.callId) {
+                                for (const [key, value] of controller.activeCalls.entries()) {
+                                    if (String(value.callId) === String(decoded.callId)) {
+                                        ctx = value;
+                                        streamId = key;
+                                        dbg("ctx resolved from client_state callId");
+                                        break;
+                                    }
+                                }
+                            }
+                        } catch (_) {
+                            // Defensive: client_state is attacker-influenced.
+                        }
+                    }
+                }
             }
 
             const evt = String(event.event || "").toLowerCase();
@@ -196,7 +237,9 @@ const attachWebSocket = (server) => {
                     if (mediaFrames === 0) {
                         const asPcm = rms16(buf);
                         const asMu = rms16(decodeMuLaw(buf));
-                        if (codec !== "l16" && asPcm > 6000 && asMu < 4000) codec = "pcmu";
+                        // No media_format seen: PCMU treated as PCM looks extremely
+                        // "hot"; real L16 speech stays in a normal range.
+                        if (!codec) codec = (asPcm > 6000 && asMu < 4000) ? "pcmu" : "l16";
                         dbg("first frame codec=" + codec + " asPcm=" + Math.round(asPcm) + " asMu=" + Math.round(asMu) + " bytes=" + buf.length);
                     }
                     if (codec.indexOf("pcmu") !== -1 || codec.indexOf("mulaw") !== -1) {
@@ -252,7 +295,9 @@ const attachWebSocket = (server) => {
         });
         ws.on("close", async (code) => {
             console.log("Telnyx media-stream socket closed", code, "stream=", streamId || "");
+            dbg("socket closed code=" + code + " frames=" + mediaFrames);
             await flushTurn("close").catch(() => {});
+            await persistDebug();
             chunks = [];
             ended = true;
         });
