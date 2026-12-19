@@ -139,18 +139,33 @@ const sendHangup = (callControlId) => {
     return api("POST", `/calls/${callControlId}/actions/hangup`, {});
 };
 
-const sendMediaStreamStart = (callControlId, streamId, wsUrl) => {
-    return api("POST", `/calls/${callControlId}/actions/media_stream_start`, {
-        stream_id: streamId,
-        ws_url: wsUrl,
-        // 16-bit linear PCM at 8kHz matches buildWavBase64() and Gemini input.
-        audio_format: "audio/pcm@8000",
-        // We do our own server-side silence detection in the WS handler, so
-        // turn-taking still works even if VAD events are named differently.
-        use_stream_vad: true,
-        // Only the caller's audio; "both" would feed our own TTS back into STT.
-        track: "inbound_track"
-    });
+const sendMediaStreamStart = async (callControlId, streamId, wsUrl) => {
+    // Start with the safest documented shape. If a field is rejected by Telnyx,
+    // retry with a minimal payload so the call still gets caller audio.
+    const attempts = [
+        {
+            stream_id: streamId,
+            ws_url: wsUrl,
+            stream_track: "inbound_track"
+        },
+        {
+            stream_id: streamId,
+            ws_url: wsUrl
+        }
+    ];
+
+    let lastErr = null;
+    for (const body of attempts) {
+        try {
+            const result = await api("POST", `/calls/${callControlId}/actions/media_stream_start`, body);
+            console.log("Telnyx media stream started:", { callControlId, streamId, body });
+            return result;
+        } catch (err) {
+            lastErr = err;
+            console.error("Telnyx media_stream_start failed:", err.message, "body=", JSON.stringify(body));
+        }
+    }
+    throw lastErr || new Error("media_stream_start failed");
 };
 
 const sendMediaStreamStop = (callControlId, streamId) => {
