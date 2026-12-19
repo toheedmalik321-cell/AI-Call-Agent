@@ -67,6 +67,7 @@ const attachWebSocket = (server) => {
         let ended = false;
         let mediaFrames = 0;
         let codec = ""; // resolved from start.media_format or first frame
+        let turnStartedAt = 0;
         let debug = [];
 
         const dbg = (msg) => {
@@ -121,6 +122,28 @@ const attachWebSocket = (server) => {
             return out;
         };
 
+        // Telnyx media_format reported PCMA (A-law) on live calls. Canonical
+        // ITU-T G.711 A-law -> 16-bit linear PCM table.
+        const ALAW_DECODE = (() => {
+            const t = new Int16Array(256);
+            for (let i = 0; i < 256; i++) {
+                let a = i ^ 0x55;
+                let v = (a & 0x0f) << 4;
+                const seg = (a & 0x70) >> 4;
+                if (seg === 0) v += 8;
+                else if (seg === 1) v += 0x108;
+                else v = ((v + 0x108) << (seg - 1));
+                t[i] = (a & 0x80) ? v : -v;
+            }
+            return t;
+        })();
+
+        const decodeALaw = (buf) => {
+            const out = Buffer.alloc(buf.length * 2);
+            for (let i = 0; i < buf.length; i++) out.writeInt16LE(ALAW_DECODE[buf[i]], i * 2);
+            return out;
+        };
+
         const rms16 = (buf) => {
             if (!buf || buf.length < 2) return 0;
             let sum = 0;
@@ -141,6 +164,7 @@ const attachWebSocket = (server) => {
             const pcm = chunks;
             chunks = [];
             silenceStartedAt = 0;
+            turnStartedAt = 0;
             processing = true;
 
             try {
@@ -237,12 +261,17 @@ const attachWebSocket = (server) => {
                     if (mediaFrames === 0) {
                         const asPcm = rms16(buf);
                         const asMu = rms16(decodeMuLaw(buf));
-                        // No media_format seen: PCMU treated as PCM looks extremely
-                        // "hot"; real L16 speech stays in a normal range.
-                        if (!codec) codec = (asPcm > 6000 && asMu < 4000) ? "pcmu" : "l16";
-                        dbg("first frame codec=" + codec + " asPcm=" + Math.round(asPcm) + " asMu=" + Math.round(asMu) + " bytes=" + buf.length);
+                        const asAlaw = rms16(decodeALaw(buf));
+                        if (!codec) {
+                            if (asPcm > 6000 && asAlaw < asMu) codec = "pcma";
+                            else if (asPcm > 6000 && asMu < 4000) codec = "pcmu";
+                            else codec = "l16";
+                        }
+                        dbg("first frame codec=" + codec + " asPcm=" + Math.round(asPcm) + " asMu=" + Math.round(asMu) + " asAlaw=" + Math.round(asAlaw) + " bytes=" + buf.length);
                     }
-                    if (codec.indexOf("pcmu") !== -1 || codec.indexOf("mulaw") !== -1) {
+                    if (codec.indexOf("pcma") !== -1 || codec.indexOf("alaw") !== -1) {
+                        buf = decodeALaw(buf);
+                    } else if (codec.indexOf("pcmu") !== -1 || codec.indexOf("mulaw") !== -1) {
                         buf = decodeMuLaw(buf);
                     }
                     mediaFrames++;
@@ -252,27 +281,26 @@ const attachWebSocket = (server) => {
                     }
                     chunks.push(buf);
 
-                    // Simple energy-based end-of-turn detection (works even if VAD
-                    // event names differ). Threshold tuned for decoded 16-bit PCM.
+                    // Energy-based turn detection on decoded 16-bit PCM.
                     const level = rms16(buf);
                     const now = Date.now();
-                    if (level > 500) {
+                    if (level > 250) {
+                        if (!lastVoiceAt) turnStartedAt = now;
                         lastVoiceAt = now;
                         silenceStartedAt = 0;
                     } else if (lastVoiceAt && !silenceStartedAt) {
                         silenceStartedAt = now;
                     }
 
-                    // ~12s safety cap
-                    const total = chunks.reduce((n, c) => n + c.length, 0);
-                    if (total > 192000) {
-                        await flushTurn("max-buffer");
+                    // Short, time-based cap. The old byte cap was ~24s for 8-bit
+                    // G.711 and made Gemini hallucinate from long silent buffers.
+                    if (turnStartedAt && now - turnStartedAt > 8000) {
+                        await flushTurn("max-duration");
                         return;
                     }
 
-                    const speechMs = lastVoiceAt ? (now - lastVoiceAt) : 0;
                     const silenceMs = silenceStartedAt ? (now - silenceStartedAt) : 0;
-                    if (chunks.length >= 8 && lastVoiceAt && silenceMs > 1200 && speechMs > 350) {
+                    if (chunks.length >= 6 && lastVoiceAt && silenceMs > 1000) {
                         await flushTurn("silence");
                     }
                 }
