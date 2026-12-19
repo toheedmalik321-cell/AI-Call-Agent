@@ -143,9 +143,13 @@ const sendMediaStreamStart = (callControlId, streamId, wsUrl) => {
     return api("POST", `/calls/${callControlId}/actions/media_stream_start`, {
         stream_id: streamId,
         ws_url: wsUrl,
-        audio_format: "RAW",
+        // 16-bit linear PCM at 8kHz matches buildWavBase64() and Gemini input.
+        audio_format: "audio/pcm@8000",
+        // We do our own server-side silence detection in the WS handler, so
+        // turn-taking still works even if VAD events are named differently.
         use_stream_vad: true,
-        track: "both"
+        // Only the caller's audio; "both" would feed our own TTS back into STT.
+        track: "inbound_track"
     });
 };
 
