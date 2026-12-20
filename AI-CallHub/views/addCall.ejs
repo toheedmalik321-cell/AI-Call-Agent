@@ -3,15 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Initiate a new AI voice call with any of your agents.">
+    <meta name="description" content="Save a customer call record in your AI CallHub call log.">
     <meta name="theme-color" content="#04070c">
     <link rel="canonical" href="https://ai-call-agent-qlee.onrender.com/addCall">
     <meta name="robots" content="noindex, nofollow">
     
-    <meta property="og:title" content="New Call — AI CallHub">
-    <meta property="og:description" content="Initiate a new AI voice call with any of your agents.">
+    <meta property="og:title" content="Add Call Record — AI CallHub">
+    <meta property="og:description" content="Save a customer call record in your AI CallHub call log.">
     <meta property="og:type" content="website">
-    <title>New Call — AI CallHub</title>
+    <title>Add Call Record — AI CallHub</title>
 
    <link rel="stylesheet" href="/css/main.css">
    <link rel="stylesheet" href="/css/addCall-polish.css">
@@ -82,31 +82,31 @@
 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-5 mb-8">
 
     <div>
-
+        
         <div class="flex items-center gap-3">
-
+        
             <div class="w-12 h-12 rounded-2xl
                         bg-teal-500/10
                         border border-teal-500/20
                         flex items-center justify-center
                         text-2xl">
-                📞
+                📝
             </div>
-
+        
             <div>
-
+        
                 <h1 class="text-3xl md:text-4xl font-bold tracking-tight">
-                    Create New Call
+                    Add Call Record
                 </h1>
-
+        
                 <p class="text-slate-400 mt-1">
-                    Create a new AI voice call for your customer.
+                    Save a customer call note in your call log.
                 </p>
-
+        
             </div>
-
+        
         </div>
-
+        
     </div>
 
     <a
@@ -129,6 +129,14 @@
 <!-- Form Card -->
     <form 
     id="callForm" autocomplete="off" class="call-form-card rounded-3xl p-6 md:p-8 space-y-6">
+
+    <div class="rounded-2xl bg-amber-500/[0.08] border border-amber-500/20 p-4">
+        <p class="text-sm font-medium text-amber-100">This does not place a real phone call.</p>
+        <p class="text-xs text-amber-200/70 mt-1">
+            It only saves a record in Call Management. To place a real Telnyx call, use
+            <a href="/dashboard" class="underline hover:text-amber-50">Dashboard → Start AI Voice Call</a>.
+        </p>
+    </div>
 
     <!-- Customer Name -->
 
@@ -172,8 +180,9 @@
 
         <input
             id="phoneNumber"
-            type="text"
-            placeholder="+92 300 1234567"
+            type="tel"
+            inputmode="tel"
+            placeholder="+92 300 1234567 or +1 415 555 2671"
             class="call-input w-full rounded-xl
                    bg-white/[0.035]
                    border border-white/10
@@ -187,21 +196,21 @@
 
 
     <!-- Customer Message -->
-
+    
     <div>
-
+    
         <label
             for="customerMessage"
             class="block mb-2 text-sm font-semibold text-slate-300">
-
-            💬 Customer Message
-
+        
+            💬 Message / Note
+        
         </label>
-
+        
         <textarea
             id="customerMessage"
-            rows="7"
-            placeholder="Enter the customer's message or reason for the call..."
+            rows="6"
+            placeholder="What was this call about? e.g. customer asked for laptop pricing."
             class="call-input w-full rounded-xl
                    bg-white/[0.035]
                    border border-white/10
@@ -211,37 +220,8 @@
                    outline-none
                    resize-none"
         ></textarea>
-
-    </div>
-
-
-    <!-- Info -->
-
-    <div class="rounded-2xl
-                bg-teal-500/[0.06]
-                border border-teal-500/10
-                p-4">
-
-        <div class="flex gap-3">
-
-            <span class="text-xl">
-                🤖
-            </span>
-
-            <div>
-
-                <p class="text-sm font-medium text-teal-200">
-                    AI Call Assistant
-                </p>
-
-                <p class="text-xs text-slate-500 mt-1">
-                    The active AI agent will handle this call using its configured instructions.
-                </p>
-
-            </div>
-
-        </div>
-
+        <p class="text-xs text-slate-500 mt-2">This note is saved with the call record for your team.</p>
+    
     </div>
 
 
@@ -260,10 +240,10 @@
                    font-semibold
                    shadow-lg shadow-teal-500/20
                    flex items-center justify-center gap-2">
-
-            <span>📞</span>
-            <span>Create Call</span>
-
+        
+            <span>💾</span>
+            <span>Save Call Record</span>
+        
         </button>
 
         <a
