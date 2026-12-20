@@ -25,7 +25,7 @@ async function loadAgent() {
     if (!data.success) {
 
         toast(data.message);
-
+        setTimeout(() => { window.location = "/agents"; }, 1200);
         return;
 
     }
