@@ -23,20 +23,23 @@
 
     <!-- Lamp interaction layer -->
     <div class="lamp-ambient" aria-hidden="true"></div>
-    <div class="lamp-scene-layer" aria-hidden="true">
-        <div class="lamp-bulb-glow"></div>
-        <div class="lamp-cone"></div>
-        <div class="lamp-fixture">
-            <div class="l-cord"></div>
-            <div class="l-shade"></div>
-            <div class="l-bulb"></div>
-            <div class="l-neck"></div>
-            <div class="l-stand"></div>
-            <div class="l-base"></div>
-            <button type="button" class="lamp-pull" id="lampPull" aria-label="Turn on light" aria-pressed="false">
-                <span class="l-knob"></span>
-            </button>
+    <div class="lamp-scene-layer">
+        <div class="lamp-stage" aria-hidden="true">
+            <div class="lamp-bulb-glow"></div>
+            <div class="lamp-cone"></div>
+            <div class="lamp-floor"></div>
+            <div class="lamp-fixture">
+                <div class="l-cord"></div>
+                <div class="l-shade"></div>
+                <div class="l-bulb"></div>
+                <div class="l-neck"></div>
+                <div class="l-stand"></div>
+                <div class="l-base"></div>
+            </div>
         </div>
+        <button type="button" class="lamp-pull" id="lampPull" aria-label="Turn on light" aria-pressed="false">
+            <span class="l-knob"></span>
+        </button>
         <button type="button" class="lamp-hint" id="lampHint"><span class="dot"></span><span>Tap the lamp cord to turn on light</span></button>
     </div>
     <div class="lamp-brand-strip" aria-hidden="true">
