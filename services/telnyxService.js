@@ -1,4 +1,6 @@
 const { GoogleGenAI } = require("@google/genai");
+const OpenAI = require("openai");
+const { toFile } = require("openai/uploads");
 const crypto = require("crypto");
 
 // ==========================================
@@ -297,39 +299,62 @@ const getGemini = () => {
     return geminiClient;
 };
 
+const cleanTranscript = (text) => {
+    const cleaned = String(text || "")
+        .replace(/<[^>]{0,40}>/g, "")
+        .replace(/\[[^\]]{0,40}\]/g, "")
+        .trim();
+    if (!/[\p{L}\p{N}]/u.test(cleaned) ||
+        /^(?:inaudible|unintelligible|noise|static|silence|background noise|unclear)[.!?\s]*$/i.test(cleaned)) {
+        return "";
+    }
+    return cleaned;
+};
+
 const transcribeGemini = async (pcmChunks) => {
+    const startedAt = Date.now();
+    const wavBase64 = buildWavBase64(pcmChunks);
+    const wavBuffer = Buffer.from(wavBase64, "base64");
+
+    // OpenAI transcription is low-latency and returns an empty string on line
+    // hiss/background noise instead of inventing "<noise>" or IVR digits.
+    const openaiKey = process.env.OPENAI_CALL_API_KEY || process.env.OPENAI_API_KEY;
+    if (openaiKey) {
+        try {
+            const client = new OpenAI({ apiKey: openaiKey, timeout: 8000, maxRetries: 0 });
+            const file = await toFile(wavBuffer, "call.wav", { type: "audio/wav" });
+            const result = await client.audio.transcriptions.create({
+                model: "gpt-4o-mini-transcribe",
+                file,
+                language: "en"
+            });
+            const cleaned = cleanTranscript(result && result.text);
+            console.log("Transcription:", cleaned || "(silent)", "(" + (Date.now() - startedAt) + "ms, openai)");
+            return cleaned;
+        } catch (err) {
+            console.warn("[stt] openai failed:", err.message);
+        }
+    }
+
     const ai = getGemini();
     if (!ai) return "";
-
-    const wavBase64 = buildWavBase64(pcmChunks);
-    const startedAt = Date.now();
 
     const contents = [
         {
             role: "user",
             parts: [
-                { text: "Transcribe this phone-call audio exactly as spoken. Output ONLY the spoken words with no extra notes." },
+                { text: "Transcribe this phone-call audio exactly as spoken. If there is no clear human speech, output nothing. Output ONLY the spoken words with no notes or tags." },
                 { inlineData: { mimeType: "audio/wav", data: wavBase64 } }
             ]
         }
     ];
 
-    // Flash Lite is noticeably faster for short call audio. Fall back to the
-    // standard model if the key/project does not expose it.
-    for (const model of ["gemini-2.5-flash-lite", "gemini-2.5-flash"]) {
+    for (const model of ["gemini-2.5-flash"]) {
         try {
             const response = await ai.models.generateContent({ model, contents });
             const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-            console.log("Transcription:", text, "(" + (Date.now() - startedAt) + "ms, " + model + ")");
-            const cleaned = text
-                .replace(/<[^>]{0,40}>/g, "")
-                .replace(/\[[^\]]{0,40}\]/g, "")
-                .trim();
-            if (!/[\p{L}\p{N}]/u.test(cleaned) ||
-                /^(?:inaudible|unintelligible|noise|static|silence|background noise|unclear)[.!?\s]*$/i.test(cleaned)) {
-                console.log("Transcription ignored (noise/unintelligible):", text.trim());
-                return "";
-            }
+            const cleaned = cleanTranscript(text);
+            console.log("Transcription:", cleaned || "(silent)", "(" + (Date.now() - startedAt) + "ms, " + model + ")");
             return cleaned;
         } catch (err) {
             console.warn("[stt] model", model, "failed:", err.message);

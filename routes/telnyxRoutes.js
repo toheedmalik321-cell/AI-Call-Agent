@@ -165,11 +165,12 @@ const attachWebSocket = (server) => {
                 chunks = [];
                 return;
             }
-            // Do NOT drop customer audio arriving while Gemini/AI is still
-            // working on the previous turn. Keep buffering and flush it right
-            // after the current turn finishes so the conversation never stalls.
+            // Keep only a short tail of audio arriving while the previous turn
+            // is still being processed. Older frames are stale and would cause
+            // out-of-order, delayed replies and queue buildup.
             if (processing) {
                 pendingFlush = true;
+                if (chunks.length > 60) chunks = chunks.slice(-60);
                 return;
             }
             if (!ctx || chunks.length < 4 || voiceFrames < 4) {
@@ -210,9 +211,16 @@ const attachWebSocket = (server) => {
             } finally {
                 processing = false;
                 await persistDebug();
+                // If the AI just started speaking, queued frames are stale/TTS
+                // echo — drop them instead of queuing a delayed reply.
                 if (pendingFlush && !ended && !controller.isEnded(ctx) &&
-                    chunks.length >= 4 && voiceFrames >= 4) {
+                    !controller.isSpeaking(ctx) && chunks.length >= 4 && voiceFrames >= 4) {
                     await flushTurn("queued");
+                } else {
+                    chunks = [];
+                    voiceFrames = 0;
+                    silenceStartedAt = 0;
+                    pendingFlush = false;
                 }
             }
         };
