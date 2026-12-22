@@ -7,133 +7,202 @@
     <meta name="theme-color" content="#04070c">
     <link rel="canonical" href="https://ai-call-agent-qlee.onrender.com/login">
     <meta name="robots" content="noindex, nofollow">
-    <meta property="og:title" content="Login — AI CallHub | AI Voice Agents Dashboard">
+    <meta property="og:title" content="Login â€” AI CallHub | AI Voice Agents Dashboard">
     <meta property="og:description" content="Sign in to the AI CallHub dashboard to manage your AI voice agents, calls, knowledge bases and live analytics.">
     <meta property="og:type" content="website">
-    <title>Login — AI CallHub | AI Voice Agents Dashboard</title>
+    <title>Login â€” AI CallHub | AI Voice Agents Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/login-polish.css">
+    <link rel="stylesheet" href="/css/app-premium.css">
     <link rel="stylesheet" href="/css/lamp-auth.css">
     <link rel="icon" href="/assets/favicon.png">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .login-card {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        }
+        .input-field { transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease; }
+        .input-field:focus { background: rgba(255, 255, 255, 0.07); border-color: rgba(20, 184, 166, 0.8); box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.12); }
+        .login-btn { transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease; }
+        .login-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 35px rgba(13, 148, 136, 0.30); filter: brightness(1.08); }
+        .login-btn:active { transform: translateY(0) scale(0.98); }
+        .glow { pointer-events: none; }
+    </style>
 </head>
-<body class="lamp-auth-body">
-    <main class="scene" id="lampScene">
-        <div class="scene-hint">Pull the <b>lamp cord</b> to reveal sign in</div>
+<body class="has-lamp-auth bg-[#070B17] text-white min-h-screen overflow-x-hidden">
 
-        <div class="scene-grid">
-            <section class="lamp-wrap" aria-label="Interactive lamp">
-                <div class="lamp" aria-hidden="true">
-                    <div class="cord"></div>
-                    <button type="button" class="cord-pull" id="lampPull" aria-label="Turn on light" aria-pressed="false">
-                        <span class="cord-knob"></span>
-                    </button>
-                    <div class="shade"></div>
-                    <div class="bulb"></div>
-                    <div class="stand"></div>
-                    <div class="base"></div>
-                </div>
-                <div class="light-cone" aria-hidden="true"></div>
-                <div class="floor-glow" aria-hidden="true"></div>
-                <div class="pull-hint"><span class="dot"></span><span>Pull to switch on</span></div>
-            </section>
+    <!-- Lamp interaction layer -->
+    <div class="lamp-ambient" aria-hidden="true"></div>
+    <div class="lamp-scene-layer" aria-hidden="true">
+        <div class="lamp-bulb-glow"></div>
+        <div class="lamp-cone"></div>
+        <div class="lamp-fixture">
+            <div class="l-cord"></div>
+            <div class="l-shade"></div>
+            <div class="l-bulb"></div>
+            <div class="l-neck"></div>
+            <div class="l-stand"></div>
+            <div class="l-base"></div>
+            <button type="button" class="lamp-pull" id="lampPull" aria-label="Turn on light" aria-pressed="false">
+                <span class="l-knob"></span>
+            </button>
+        </div>
+        <button type="button" class="lamp-hint" id="lampHint"><span class="dot"></span><span>Tap the lamp cord to turn on light</span></button>
+    </div>
+    <div class="lamp-brand-strip" aria-hidden="true">
+        <span class="pill">AI CallHub Secure Access</span>
+    </div>
 
-            <section class="auth-side">
-                <a href="/" class="brand-mark" aria-label="AI CallHub home">
-                    <span class="logo">AI</span>
-                    <span class="name">AI <span>CallHub</span></span>
+    <div class="app-aurora" aria-hidden="true">
+        <div class="app-aurora__blob app-aurora__blob--1"></div>
+        <div class="app-aurora__blob app-aurora__blob--2"></div>
+    </div>
+    <svg class="app-grain" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        <filter id="appGrain"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/></filter>
+        <rect width="100%" height="100%" filter="url(#appGrain)"/>
+    </svg>
+
+    <!-- Background -->
+    <div class="fixed inset-0 overflow-hidden glow">
+        <div class="absolute inset-0 bg-gradient-to-br from-[#070B17] via-[#0B1120] to-[#080B18]"></div>
+        <div class="absolute top-10 left-10 w-80 h-80 rounded-full bg-teal-600/15 blur-[110px]"></div>
+        <div class="absolute bottom-0 right-10 w-96 h-96 rounded-full bg-emerald-600/15 blur-[120px]"></div>
+        <div class="absolute top-1/2 left-1/2 w-72 h-72 rounded-full bg-teal-500/5 blur-[100px]"></div>
+    </div>
+
+    <div class="auth-reveal-wrap">
+    <!-- Main -->
+    <main class="relative z-10 min-h-screen flex items-center justify-center px-5 py-10">
+        <div class="w-full max-w-md">
+
+            <!-- Brand -->
+            <div class="text-center mb-7">
+                <a href="/" class="inline-block text-2xl font-extrabold tracking-tight">
+                    <span class="text-teal-300">AI</span> CallHub
                 </a>
+                <div class="flex items-center justify-center gap-2 mt-3 text-xs text-slate-500">
+                    <span class="w-1.5 h-1.5 rounded-full bg-green-400"></span>
+                    AI-powered voice platform
+                </div>
+            </div>
 
-                <p class="welcome-kicker">Secure Workspace Access</p>
-                <h1 class="welcome-title">Welcome<br>Back.</h1>
-                <p class="welcome-sub">Sign in to manage AI voice agents, monitor real calls, review transcripts, and control your knowledge base from one professional workspace.</p>
-
-                <div class="feature-row" aria-label="Platform highlights">
-                    <span class="feature-pill"><span class="p-dot"></span>Real-time call operations</span>
-                    <span class="feature-pill"><span class="p-dot"></span>Knowledge-grounded agents</span>
-                    <span class="feature-pill"><span class="p-dot"></span>Secure account access</span>
+            <!-- Login Card -->
+            <div class="login-card rounded-3xl p-7 sm:p-9">
+                <!-- Header -->
+                <div class="text-center mb-8">
+                    <div class="mx-auto mb-5 w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-2xl shadow-lg shadow-teal-500/10">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 7.5-7 9-4-1.5-7-4-7-9V6l7-3z" stroke="#5eead4" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12l2 2 4-5" stroke="#5eead4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </div>
+                    <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Welcome Back</h1>
+                    <p class="text-slate-400 mt-2">Sign in to your AI CallHub account</p>
                 </div>
 
-                <div class="auth-card" id="authCard">
-                    <div class="auth-card-top">
-                        <div class="auth-card-head">
-                            <h2>Sign in</h2>
-                            <p>Enter your credentials to continue to your dashboard.</p>
-                        </div>
-                        <div class="auth-badge"><span class="bdot"></span>Secure Login</div>
+                <!-- Form -->
+                <form id="loginForm" class="space-y-5">
+                    <!-- Email -->
+                    <div>
+                        <label for="email" class="block mb-2 text-sm font-medium text-slate-300">Email Address</label>
+                        <input
+                            type="email"
+                            id="email"
+                            autocomplete="email"
+                            placeholder="you@example.com"
+                            class="input-field w-full rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3.5 text-white placeholder:text-slate-600 outline-none"
+                        >
                     </div>
 
-                    <form id="loginForm" novalidate>
-                        <div class="field-group">
-                            <label class="auth-label" for="email"><span>Email Address</span><span class="label-hint">Work email</span></label>
-                            <div class="input-shell">
-                                <svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7l8 6 8-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.7"/></svg>
-                                <input id="email" type="email" class="auth-input" placeholder="you@company.com" autocomplete="email" required>
-                            </div>
+                    <!-- Password -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label for="password" class="text-sm font-medium text-slate-300">Password</label>
+                            <a href="/forgot-password" class="text-xs font-medium text-teal-300 hover:text-teal-200 transition">Forgot Password?</a>
                         </div>
-
-                        <div class="field-group">
-                            <label class="auth-label" for="password"><span>Password</span><a href="/forgot-password" class="auth-link" style="font-size:12px; font-weight:600;">Forgot password?</a></label>
-                            <div class="input-shell input-wrap">
-                                <svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 118 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-                                <input id="password" type="password" class="auth-input" placeholder="Enter your password" autocomplete="current-password" required>
-                            </div>
-                        </div>
-
-                        <button type="submit" class="auth-btn">Sign In to Dashboard</button>
-                    </form>
-
-                    <div id="msg" class="auth-msg"></div>
-
-                    <div id="resendSection" style="display:none; margin-top:10px; text-align:center;">
-                        <p style="color:#94a3b8; font-size:13px; margin:0 0 8px;">Did not receive the verification email?</p>
-                        <button id="resendBtn" type="button" class="auth-link" style="background:none;border:0;cursor:pointer;font-size:13px;">Resend verification email</button>
-                        <p id="resendMsg" style="font-size:13px; margin-top:8px;"></p>
+                        <input
+                            type="password"
+                            id="password"
+                            autocomplete="current-password"
+                            placeholder="Enter your password"
+                            class="input-field w-full rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3.5 text-white placeholder:text-slate-600 outline-none"
+                        >
                     </div>
 
-                    <div class="auth-divider">New to AI CallHub?</div>
+                    <!-- Login Button -->
+                    <button
+                        type="submit"
+                        class="login-btn w-full bg-gradient-to-r from-teal-600 to-teal-500 hover:from-teal-500 hover:to-teal-400 rounded-xl py-3.5 font-semibold shadow-lg shadow-teal-500/20 flex items-center justify-center gap-2">
+                        <span>Sign In</span>
+                        <span aria-hidden="true">&rarr;</span>
+                    </button>
+                </form>
 
-                    <div class="auth-meta">
+                <!-- Message -->
+                <div id="msg" class="mt-5 text-center text-sm min-h-[20px]"></div>
+
+                <!-- Resend verification (hidden, shown when email not verified) -->
+                <div id="resendSection" class="hidden mt-2">
+                    <p class="text-center text-sm text-slate-300">Did not get the email? Check spam folder or resend.</p>
+                    <button
+                        id="resendBtn"
+                        type="button"
+                        class="w-full mt-3 bg-gradient-to-r from-slate-700 to-slate-600 hover:from-slate-600 hover:to-slate-500 rounded-xl py-3 text-sm font-semibold transition">
+                        Resend Verification Email
+                    </button>
+                    <p id="resendMsg" class="mt-3 text-center text-sm min-h-[20px]"></p>
+                </div>
+
+                <!-- Divider -->
+                <div class="flex items-center gap-3 my-6">
+                    <div class="h-px flex-1 bg-white/10"></div>
+                    <span class="text-xs text-slate-600">NEW TO AI CALLHUB?</span>
+                    <div class="h-px flex-1 bg-white/10"></div>
+                </div>
+
+                <!-- Register -->
+                <div class="text-center">
+                    <p class="text-sm text-slate-400">
                         Don't have an account?
-                        <a href="/register" class="auth-link">Create an account</a>
-                    </div>
-
-                    <div class="auth-note">
-                        <svg class="note-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 7.5-7 9-4-1.5-7-4-7-9V6l7-3z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-                        <span>Protected workspace access. Your credentials and account data are handled securely.</span>
-                    </div>
+                        <a href="/register" class="ml-1 text-teal-300 hover:text-teal-200 font-semibold transition">Create account</a>
+                    </p>
                 </div>
+            </div>
 
-                <div class="micro-footer">
-                    <span><svg class="lock" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 118 0v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Encrypted sign-in</span>
-                    <span>AI CallHub © 2026</span>
-                </div>
-            </section>
+            <!-- Footer -->
+            <p class="text-center text-xs text-slate-600 mt-6">Secure authentication &middot; AI CallHub</p>
         </div>
     </main>
+    </div>
 
-    <script src="/js/login.js"></script>
-    <script nonce="<%= cspNonce %>">
-        (function () {
-            var body = document.body;
-            var pull = document.getElementById('lampPull');
-            var card = document.getElementById('authCard');
-            function setLit(on) {
-                body.classList.toggle('lit', on);
-                pull.setAttribute('aria-pressed', on ? 'true' : 'false');
-                pull.setAttribute('aria-label', on ? 'Turn off light' : 'Turn on light');
-                try { localStorage.setItem('authLampLit', on ? '1' : '0'); } catch (e) {}
-            }
-            var saved = null;
-            try { saved = localStorage.getItem('authLampLit'); } catch (e) {}
-            setLit(saved === '1');
-            pull.addEventListener('click', function (e) {
-                e.preventDefault();
-                setLit(!body.classList.contains('lit'));
-            });
-            card.addEventListener('click', function () {
-                if (!body.classList.contains('lit')) setLit(true);
-            });
-        })();
-    </script>
+<script src="/js/toast.js"></script>
+<script src="/js/login.js"></script>
+<script src="/js/app-premium.js"></script>
+<script nonce="<%= cspNonce %>">
+(function () {
+    var body = document.body;
+    var pull = document.getElementById('lampPull');
+    var hint = document.getElementById('lampHint');
+    function setLit(on) {
+        body.classList.toggle('lamp-lit', on);
+        if (pull) {
+            pull.setAttribute('aria-pressed', on ? 'true' : 'false');
+            pull.setAttribute('aria-label', on ? 'Turn off light' : 'Turn on light');
+        }
+        try { localStorage.setItem('authLampLit', on ? '1' : '0'); } catch (e) {}
+    }
+    var saved = null;
+    try { saved = localStorage.getItem('authLampLit'); } catch (e) {}
+    // Default: dark until user pulls the cord (first visit). Respect saved preference after that.
+    setLit(saved === '1');
+    function toggle(e){ if(e){ e.preventDefault(); e.stopPropagation(); } setLit(!body.classList.contains('lamp-lit')); }
+    if (pull) pull.addEventListener('click', toggle);
+    if (hint) hint.addEventListener('click', toggle);
+})();
+</script>
 </body>
 </html>
+

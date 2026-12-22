@@ -1,12 +1,12 @@
-<%
+﻿<%
 const appNav = [
-    { key: "dashboard", href: "/dashboard", icon: "📊", label: "Dashboard" },
-    { key: "agents", href: "/agents", icon: "🤖", label: "AI Agents" },
-    { key: "knowledge", href: "/knowledge", icon: "📚", label: "Knowledge Base" },
-    { key: "chat", href: "/chat", icon: "💬", label: "AI Chat" },
-    { key: "calls", href: "/calls", icon: "📞", label: "Calls" },
-    { key: "plans", href: "/plans", icon: "💳", label: "Plans" },
-    { key: "profile", href: "/profile", icon: "👤", label: "Profile" }
+    { key: "dashboard", href: "/dashboard", label: "Dashboard", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z" stroke="currentColor" stroke-width="1.7"/></svg>' },
+    { key: "agents", href: "/agents", label: "AI Agents", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2a4 4 0 014 4v1h1a3 3 0 013 3v1a3 3 0 01-3 3h-1v1a4 4 0 11-8 0v-1H7a3 3 0 01-3-3v-1a3 3 0 013-3h1V6a4 4 0 014-4z" stroke="currentColor" stroke-width="1.7"/><path d="M9 10h.01M15 10h.01M9 14c1.2 1 4.8 1 6 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' },
+    { key: "knowledge", href: "/knowledge", label: "Knowledge Base", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 016.5 4H20v14H6.5A2.5 2.5 0 014 15.5v-9z" stroke="currentColor" stroke-width="1.7"/><path d="M4 15.5A2.5 2.5 0 016.5 13H20" stroke="currentColor" stroke-width="1.7"/></svg>' },
+    { key: "chat", href: "/chat", label: "AI Chat", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18l-3 2V6a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>' },
+    { key: "calls", href: "/calls", label: "Calls", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M22 16.9v3a2 2 0 01-2.18 2 19.8 19.8 0 01-8.63-3.07A19.5 19.5 0 013.17 10.8 19.8 19.8 0 01.11 2.14 2 2 0 012.1 0h3a2 2 0 012 1.72c.13 1 .37 1.98.72 2.92a2 2 0 01-.45 2.11L6.1 8.02a16 16 0 006.88 6.88l1.27-1.27a2 2 0 012.11-.45c.94.35 1.92.59 2.92.72A2 2 0 0122 16.9z" stroke="currentColor" stroke-width="1.5"/></svg>' },
+    { key: "plans", href: "/plans", label: "Plans", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l2.9 5.88 6.1.89-4.5 4.38 1.06 6.18L12 16.9 6.44 19.33 7.5 13.15 3 8.77l6.1-.89L12 2z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>' },
+    { key: "profile", href: "/profile", label: "Profile", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 21a8 8 0 00-16 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.7"/></svg>' }
 ];
 %>
 
@@ -33,6 +33,7 @@ const appNav = [
         border: 1px solid transparent;
         transition: all .25s ease;
         font-size: 0.95rem;
+        text-decoration: none;
     }
 
     .app-sidebar-link:hover {
@@ -47,6 +48,9 @@ const appNav = [
         border-color: rgba(20, 184, 166, 0.25);
     }
 
+    .app-sidebar-link .nav-icon { width: 18px; height: 18px; display:inline-flex; flex:0 0 18px; }
+    .app-sidebar-link .nav-icon svg { width: 18px; height: 18px; display:block; }
+
     .app-sidebar-dot {
         opacity: 0;
         width: 0.5rem;
@@ -58,9 +62,7 @@ const appNav = [
         animation: app-sidebar-pulse 1.6s ease-in-out infinite;
     }
 
-    .app-sidebar-link--active .app-sidebar-dot {
-        opacity: 1;
-    }
+    .app-sidebar-link--active .app-sidebar-dot { opacity: 1; }
 
     @keyframes app-sidebar-pulse {
         0%, 100% { opacity: .45; }
@@ -78,82 +80,57 @@ const appNav = [
         font-weight: 500;
         transition: all .25s ease;
         cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
     }
 
-    .app-sidebar-logout:hover {
-        background: rgba(239, 68, 68, 0.18);
-    }
+    .app-sidebar-logout:hover { background: rgba(239, 68, 68, 0.18); }
 
-    @media (max-width: 768px) {
+    @media (max-width: 1023px) {
         .app-sidebar {
             width: 100%;
             padding: 0.9rem 1rem;
             gap: 0.5rem;
+            border-right: 0;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
         }
-
-        .app-sidebar > a[href="/dashboard"] {
-            margin-bottom: 0.5rem;
-            font-size: 1.15rem;
-        }
-
+        .app-sidebar > a[href="/dashboard"] { margin-bottom: 0.5rem; font-size: 1.2rem; }
         .app-sidebar nav {
             display: flex;
             align-items: center;
-            gap: 0.4rem;
+            gap: 0.45rem;
             flex-wrap: nowrap;
             overflow-x: auto;
             flex: none;
             -webkit-overflow-scrolling: touch;
+            padding-bottom: 2px;
         }
-
-        .app-sidebar-link {
-            padding: 0.5rem 0.8rem;
-            font-size: 0.85rem;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-
-        .app-sidebar-link:hover {
-            transform: none;
-        }
-
-        .app-sidebar-dot {
-            display: none;
-        }
-
-        .app-sidebar-logout {
-            width: fit-content;
-            margin-top: 0.25rem;
-            padding: 0.5rem 1.1rem;
-            font-size: 0.85rem;
-        }
+        .app-sidebar-link { padding: 0.6rem 0.85rem; font-size: 0.85rem; white-space: nowrap; flex-shrink: 0; }
+        .app-sidebar-link:hover { transform: none; }
+        .app-sidebar-dot { display: none; }
+        .app-sidebar-logout { width: auto; margin-top: 0.25rem; padding: 0.6rem 1rem; font-size: 0.85rem; align-self: flex-start; }
     }
 </style>
 
 <aside class="app-sidebar">
-
-    <a href="/dashboard" class="text-2xl font-extrabold mb-10 px-2 tracking-tight block">
+    <a href="/dashboard" class="text-2xl font-extrabold mb-10 px-2 tracking-tight block" style="text-decoration:none;color:inherit;">
         <span class="text-teal-300">AI</span> CallHub
     </a>
 
     <nav class="space-y-2 flex-1">
-
         <% for (const item of appNav) { %>
-
-            <a
-                href="<%= item.href %>"
-                class="app-sidebar-link <%= active === item.key ? 'app-sidebar-link--active' : '' %>">
-
-                <span><%= item.icon %></span>
+            <a href="<%= item.href %>" class="app-sidebar-link <%= active === item.key ? 'app-sidebar-link--active' : '' %>">
+                <span class="nav-icon"><%- item.icon %></span>
                 <span class="<%= active === item.key ? 'font-medium' : '' %>"><%= item.label %></span>
                 <span class="app-sidebar-dot"></span>
-
             </a>
-
         <% } %>
-
     </nav>
 
-    <button id="logoutBtn" class="app-sidebar-logout">🚪 Logout</button>
-
+    <button id="logoutBtn" class="app-sidebar-logout" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Logout</span>
+    </button>
 </aside>

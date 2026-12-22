@@ -92,3 +92,27 @@
     }
 
 }
+/* ==================== App/mobile layout fixes ==================== */
+img, svg, video, canvas { max-width: 100%; }
+
+@media (max-width: 1024px) {
+  .max-w-7xl, .max-w-6xl, .max-w-5xl { padding-left: 1rem; padding-right: 1rem; }
+}
+
+@media (max-width: 768px) {
+  body { overflow-x: hidden; }
+  .app-sidebar { width: 100% !important; border-right: 0 !important; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .app-sidebar nav { padding-bottom: 4px; }
+  .glass, .glass-card, .stat-card, .agent-card, .section-card, .quick-card { min-width: 0; }
+  table { display: block; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+  th, td { white-space: nowrap; }
+  input, select, textarea, button { max-width: 100%; }
+  h1 { line-height: 1.15; }
+}
+
+@media (max-width: 480px) {
+  .px-6 { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .py-10 { padding-top: 1.5rem !important; padding-bottom: 1.5rem !important; }
+  .text-4xl { font-size: 1.9rem !important; line-height: 1.15 !important; }
+  .text-3xl { font-size: 1.6rem !important; line-height: 1.2 !important; }
+}
