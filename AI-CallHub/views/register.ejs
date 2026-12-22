@@ -17,7 +17,78 @@
     <link rel="stylesheet" href="/css/app-premium.css">
     <link rel="stylesheet" href="/css/lamp-auth.css">
     <link rel="icon" href="/assets/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .auth-display { font-family: 'Sora', 'Inter', sans-serif; }
+        .signup-card {
+            position: relative;
+            background: linear-gradient(160deg, rgba(15,23,42,.82) 0%, rgba(9,15,28,.88) 100%);
+            border: 1px solid rgba(94,234,212,.16) !important;
+            box-shadow:
+                0 30px 90px rgba(0,0,0,.48),
+                0 0 60px rgba(45,212,191,.09),
+                inset 0 1px 0 rgba(255,255,255,.06);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+        }
+        .signup-card::before {
+            content: ""; position: absolute; left: 24px; right: 24px; top: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(94,234,212,.75), transparent);
+        }
+        .auth-eyebrow {
+            display: inline-flex; align-items: center; gap: 7px;
+            padding: 5px 12px; margin-bottom: 14px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(20,184,166,.16), rgba(56,189,248,.08));
+            border: 1px solid rgba(94,234,212,.24);
+            color: #7ee7d8; font-size: 10px; font-weight: 700;
+            letter-spacing: .18em; text-transform: uppercase;
+        }
+        .auth-eyebrow::before {
+            content: ""; width: 6px; height: 6px; border-radius: 50%;
+            background: #2dd4bf; box-shadow: 0 0 10px rgba(45,212,191,.9);
+        }
+        .auth-title {
+            background: linear-gradient(100deg, #ffffff 8%, #d7fff8 52%, #5eead4 100%);
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            letter-spacing: -0.035em; text-shadow: 0 8px 34px rgba(45,212,191,.16);
+        }
+        .auth-subtitle { font-size: .9rem; letter-spacing: .01em; color: #94a3b8; }
+        .auth-label {
+            display: block; margin-bottom: 9px;
+            font-size: 11px; font-weight: 700;
+            letter-spacing: .14em; text-transform: uppercase;
+            color: #cbd5e1;
+        }
+        .auth-label-accent { color: #5eead4; }
+        .auth-input {
+            transition: border-color .25s ease, box-shadow .25s ease, background .25s ease;
+        }
+        .auth-input:focus {
+            border-color: rgba(45,212,191,.75) !important;
+            background: rgba(255,255,255,.07) !important;
+            box-shadow: 0 0 0 4px rgba(45,212,191,.12);
+            outline: none;
+        }
+        .auth-toggle {
+            font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+            color: #7ee7d8; border: 1px solid rgba(94,234,212,.22) !important;
+            background: rgba(20,184,166,.10) !important;
+            transition: all .2s ease;
+        }
+        .auth-toggle:hover { color: #fff; background: rgba(20,184,166,.22) !important; border-color: rgba(94,234,212,.45) !important; }
+        .auth-step {
+            display:flex; align-items:center; justify-content:center; gap:8px;
+            margin-bottom: 22px; padding: 9px 14px; border-radius: 14px;
+            background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06);
+            color: #94a3b8; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+        }
+        .auth-step .num {
+            width: 20px; height: 20px; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: rgba(45,212,191,.16); color: #5eead4; font-size: 10px; font-weight: 800;
+        }
+    </style>
 </head>
 <body class="has-lamp-auth bg-[#070B17] text-white min-h-screen flex items-center justify-center overflow-x-hidden">
 
@@ -74,63 +145,66 @@
             </div>
         </div>
 
-        <div class="glass rounded-3xl p-8 border border-white/10">
-            <div class="text-center mb-8">
+        <div class="glass signup-card rounded-3xl p-8 border border-white/10">
+            <div class="text-center mb-7">
                 <div class="mx-auto mb-5 w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center shadow-lg shadow-teal-500/10">
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 21v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1" stroke="#5eead4" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="7" r="4" stroke="#5eead4" stroke-width="1.7"/><path d="M19 8v6M16 11h6" stroke="#5eead4" stroke-width="1.7" stroke-linecap="round"/></svg>
                 </div>
-                <h1 class="text-3xl font-bold mb-2">Create Account</h1>
-                <p class="text-slate-400">Set up your AI CallHub workspace</p>
+                <span class="auth-eyebrow">Start Free &middot; AI CallHub</span>
+                <h1 class="auth-display auth-title text-3xl sm:text-4xl font-extrabold mb-2">Create Account</h1>
+                <p class="auth-subtitle">Set up your AI CallHub workspace</p>
             </div>
+
+            <div class="auth-step"><span class="num">1</span> Create your workspace in under a minute</div>
 
             <form id="registerForm" class="space-y-5">
                 <div>
-                    <label class="block mb-2 text-sm">Full Name</label>
+                    <label class="auth-label" for="name">Full <span class="auth-label-accent">Name</span></label>
                     <input
                         type="text"
                         id="name"
-                        class="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 focus:outline-none focus:border-teal-500"
+                        class="auth-input w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 focus:outline-none focus:border-teal-500"
                         placeholder="Enter your full name">
                 </div>
 
                 <div>
-                    <label class="block mb-2 text-sm">Email Address</label>
+                    <label class="auth-label" for="email">Email <span class="auth-label-accent">Address</span></label>
                     <input
                         type="email"
                         id="email"
-                        class="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 focus:outline-none focus:border-teal-500"
+                        class="auth-input w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 focus:outline-none focus:border-teal-500"
                         placeholder="you@company.com">
                 </div>
 
                 <div>
-                    <label class="block mb-2 text-sm">Password</label>
+                    <label class="auth-label" for="password">Pass<span class="auth-label-accent">word</span></label>
                     <div class="relative">
                         <input
                             type="password"
                             id="password"
-                            class="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 pr-16 focus:outline-none focus:border-teal-500"
+                            class="auth-input w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 pr-16 focus:outline-none focus:border-teal-500"
                             placeholder="Create a password">
                         <button
                             type="button"
                             id="togglePassword"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-semibold px-2 py-1 rounded-md border border-white/10 bg-white/5">
+                            class="auth-toggle absolute right-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-md border border-white/10 bg-white/5">
                             Show
                         </button>
                     </div>
                 </div>
 
                 <div>
-                    <label class="block mb-2 text-sm">Confirm Password</label>
+                    <label class="auth-label" for="confirmPassword">Confirm <span class="auth-label-accent">Password</span></label>
                     <div class="relative">
                         <input
                             type="password"
                             id="confirmPassword"
-                            class="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 pr-16 focus:outline-none focus:border-teal-500"
+                            class="auth-input w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 pr-16 focus:outline-none focus:border-teal-500"
                             placeholder="Confirm your password">
                         <button
                             type="button"
                             id="toggleConfirmPassword"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-semibold px-2 py-1 rounded-md border border-white/10 bg-white/5">
+                            class="auth-toggle absolute right-3 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-md border border-white/10 bg-white/5">
                             Show
                         </button>
                     </div>
