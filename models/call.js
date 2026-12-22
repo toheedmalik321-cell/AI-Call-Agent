@@ -154,4 +154,11 @@ const callSchema = new mongoose.Schema(
     timestamps: true
 });
 
+// One Call record per Telnyx call-control id. Prevents duplicate rows when
+// overlapping deploy instances receive the same webhook at the same moment.
+callSchema.index(
+    { telnyxCallControlId: 1 },
+    { unique: true, partialFilterExpression: { telnyxCallControlId: { $gt: "" } } }
+);
+
 module.exports = mongoose.model("Call", callSchema);

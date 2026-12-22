@@ -10,11 +10,13 @@ const {
   getCallById,
   updateCall,
   deleteCall,
+  deleteAllCalls,
 } = require("../controllers/callController");
 
 // ================================
 // Existing Call Routes
 // ================================
+router.delete("/api/calls", auth, deleteAllCalls);
 router.post("/api/calls", auth, createCall);
 
 router.get("/api/calls", auth, getCalls);

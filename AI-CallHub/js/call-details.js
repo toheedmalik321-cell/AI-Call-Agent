@@ -124,6 +124,26 @@ async function loadCall() {
 }
 
 // ==============================
+// Delete All Calls
+// ==============================
+
+document.getElementById("deleteAllCalls")?.addEventListener("click", async () => {
+    if (!(await confirmDialog("Delete all call records? This cannot be undone."))) return;
+    try {
+        const res = await fetch("/api/calls", {
+            method: "DELETE",
+            headers: { Authorization: "Bearer " + token }
+        });
+        const data = await res.json().catch(() => ({}));
+        toast(data.message || "All call records deleted.", data.success ? "success" : "error");
+        if (data.success) window.location = "/calls";
+    } catch (err) {
+        console.error(err);
+        toast("Failed to delete call records.", "error");
+    }
+});
+
+// ==============================
 // Start
 // ==============================
 

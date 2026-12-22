@@ -125,6 +125,22 @@ async function deleteCall(id) {
     }
 }
 
+document.getElementById("deleteAllCalls")?.addEventListener("click", async () => {
+    if (!(await confirmDialog("Delete all call records? This cannot be undone."))) return;
+    try {
+        const res = await fetch("/api/calls", {
+            method: "DELETE",
+            headers: { Authorization: "Bearer " + token }
+        });
+        const data = await res.json().catch(() => ({}));
+        toast(data.message || "All call records deleted.", data.success ? "success" : "error");
+        if (data.success) loadCalls();
+    } catch (err) {
+        console.error(err);
+        toast("Failed to delete call records.", "error");
+    }
+});
+
 document.getElementById("callSearch")?.addEventListener("input", () => loadCalls());
 document.getElementById("statusFilter")?.addEventListener("change", () => loadCalls());
 loadCalls();

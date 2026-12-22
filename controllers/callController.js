@@ -385,6 +385,42 @@ const deleteCall = async (req, res) => {
 
 };
 
+// ===================================
+// Delete All Calls (current user only)
+// ===================================
+
+const deleteAllCalls = async (req, res) => {
+
+    try {
+
+        const result = await Call.deleteMany({ user: req.user.id });
+
+        res.status(200).json({
+
+            success: true,
+
+            deletedCount: result.deletedCount || 0,
+
+            message: "All call records deleted."
+
+        });
+
+    }
+
+    catch (err) {
+
+        res.status(500).json({
+
+            success: false,
+
+            message: err.message
+
+        });
+
+    }
+
+};
+
 module.exports = {
 
     createCall,
@@ -397,5 +433,6 @@ module.exports = {
 
     deleteCall,
 
+    deleteAllCalls
 
 };

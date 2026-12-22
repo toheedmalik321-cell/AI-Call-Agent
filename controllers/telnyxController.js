@@ -345,25 +345,38 @@ const onAnswered = async (evt) => {
 
         // Reuse the attempt created at dial time when present; create one only
         // for inbound or legacy calls. This keeps a single record per call id.
-        const call = await Call.findOneAndUpdate(
-            { provider: "telnyx", telnyxCallControlId: evt.callControlId },
-            {
-                user: agent.user,
-                agent: agent._id,
-                customerName: "Phone Customer",
-                phoneNumber: evt.to || process.env.TELNYX_PHONE_NUMBER || "",
-                provider: "telnyx",
-                telnyxCallControlId: evt.callControlId,
-                telnyxCallSessionId: evt.callSessionId,
-                agentRole: role,
-                agentVoice: voice,
-                status: "calling",
-                lastEvent: "call.answered",
-                answeredAt: new Date(),
-                failureReason: ""
-            },
-            { new: true, upsert: true, setDefaultsOnInsert: true, sort: { createdAt: -1 } }
-        );
+        const answerUpdate = {
+            user: agent.user,
+            agent: agent._id,
+            customerName: "Phone Customer",
+            phoneNumber: evt.to || process.env.TELNYX_PHONE_NUMBER || "",
+            provider: "telnyx",
+            telnyxCallControlId: evt.callControlId,
+            telnyxCallSessionId: evt.callSessionId,
+            agentRole: role,
+            agentVoice: voice,
+            status: "calling",
+            lastEvent: "call.answered",
+            answeredAt: new Date(),
+            failureReason: ""
+        };
+        const answerFilter = { provider: "telnyx", telnyxCallControlId: evt.callControlId };
+
+        let call = null;
+        try {
+            call = await Call.findOneAndUpdate(answerFilter, answerUpdate, {
+                new: true, upsert: true, setDefaultsOnInsert: true
+            });
+        } catch (err) {
+            // Two overlapping instances may race to insert the same call id.
+            // The unique index rejects the loser; update the winning record.
+            if (err && err.code === 11000) {
+                call = await Call.findOneAndUpdate(answerFilter, answerUpdate, { new: true });
+            } else {
+                throw err;
+            }
+        }
+        if (!call) return;
 
         const greeting = await generateAIResponse(
             START_PROMPT,
@@ -407,10 +420,11 @@ const onAnswered = async (evt) => {
 const onHangup = async (evt, forcedFailure = false) => {
     try {
         // Find the call by call-control id and finish any open session
+        // Prefer the answered record with the transcript over an empty duplicate.
         const call = await Call.findOne({
             provider: "telnyx",
             telnyxCallControlId: evt.callControlId
-        }).sort({ createdAt: -1 });
+        }).sort({ answeredAt: -1, createdAt: -1 });
 
         let ctx = null;
         for (const [key, value] of activeCalls.entries()) {
@@ -498,21 +512,28 @@ const processTurn = async (text, ctx) => {
         if (isEnded(ctx)) return;
         const { callId, callControlId, userId, role, voice, agentId } = ctx;
 
-        // End-of-call detection
+        // End-of-call detection, plus a guard against looping clarification
+        // questions when the line is noisy or the customer cannot be heard.
         const lower = (text || "").toLowerCase();
-        const shouldEnd = END_WORDS.some((w) => lower.includes(w));
-
         const call = await Call.findById(callId);
         if (!call) return;
 
         const previousTranscript = call.transcript || "";
+        const repeatedClarifications = (
+            previousTranscript.match(
+                /trouble (?:hearing|with the connection)|didn'?t catch|missed that|having a little trouble|might still be a little unclear/gi
+            ) || []
+        ).length >= 3;
+        const shouldEnd = END_WORDS.some((w) => lower.includes(w)) || repeatedClarifications;
 
         if (shouldEnd) {
             ctx.ended = true;
             const aiStartedAt = Date.now();
-            const goodbye = await generateAIResponse(
-                text, role, userId, null, previousTranscript, "call", agentId
-            );
+            const goodbye = repeatedClarifications
+                ? "It seems the line is not clear enough to continue. Thank you for calling, goodbye."
+                : await generateAIResponse(
+                    text, role, userId, null, previousTranscript, "call", agentId
+                );
             console.log("Telnyx AI timing (goodbye):", { callId, aiMs: Date.now() - aiStartedAt });
 
             const updatedTranscript = previousTranscript + `\n\nCustomer:\n${text}\n\nAI:\n${goodbye}\n\n`;

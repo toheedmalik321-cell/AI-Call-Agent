@@ -321,7 +321,16 @@ const transcribeGemini = async (pcmChunks) => {
             const response = await ai.models.generateContent({ model, contents });
             const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || "";
             console.log("Transcription:", text, "(" + (Date.now() - startedAt) + "ms, " + model + ")");
-            return text.trim();
+            const cleaned = text
+                .replace(/<[^>]{0,40}>/g, "")
+                .replace(/\[[^\]]{0,40}\]/g, "")
+                .trim();
+            if (!/[\p{L}\p{N}]/u.test(cleaned) ||
+                /^(?:inaudible|unintelligible|noise|static|silence|background noise|unclear)[.!?\s]*$/i.test(cleaned)) {
+                console.log("Transcription ignored (noise/unintelligible):", text.trim());
+                return "";
+            }
+            return cleaned;
         } catch (err) {
             console.warn("[stt] model", model, "failed:", err.message);
         }
