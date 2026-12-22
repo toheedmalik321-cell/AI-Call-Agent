@@ -307,11 +307,9 @@
             pull.setAttribute('aria-pressed', on ? 'true' : 'false');
             pull.setAttribute('aria-label', on ? 'Turn off light' : 'Turn on light');
         }
-        try { localStorage.setItem('authLampLit', on ? '1' : '0'); } catch (e) {}
     }
-    var saved = null;
-    try { saved = localStorage.getItem('authLampLit'); } catch (e) {}
-    setLit(saved === '1'); // default dark on first visit
+    // Always start with the dark screen on every visit/reload; click the lamp to reveal
+    setLit(false);
     function toggle(e){ if(e){ e.preventDefault(); e.stopPropagation(); } setLit(!body.classList.contains('lamp-lit')); }
     if (pull) pull.addEventListener('click', toggle);
     if (hint) hint.addEventListener('click', toggle);

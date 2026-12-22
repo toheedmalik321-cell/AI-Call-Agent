@@ -303,12 +303,9 @@
             pull.setAttribute('aria-pressed', on ? 'true' : 'false');
             pull.setAttribute('aria-label', on ? 'Turn off light' : 'Turn on light');
         }
-        try { localStorage.setItem('authLampLit', on ? '1' : '0'); } catch (e) {}
     }
-    var saved = null;
-    try { saved = localStorage.getItem('authLampLit'); } catch (e) {}
-    // Default: dark until user pulls the cord (first visit). Respect saved preference after that.
-    setLit(saved === '1');
+    // Always start with the dark screen on every visit/reload; click the lamp to reveal
+    setLit(false);
     function toggle(e){ if(e){ e.preventDefault(); e.stopPropagation(); } setLit(!body.classList.contains('lamp-lit')); }
     if (pull) pull.addEventListener('click', toggle);
     if (hint) hint.addEventListener('click', toggle);
