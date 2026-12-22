@@ -48,7 +48,7 @@ async function loadCalls() {
                     <div class="max-w-md mx-auto">
                         <div class="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-2xl mb-4 mx-auto">📞</div>
                         <p class="text-slate-200 font-semibold">No call records found</p>
-                        <p class="text-slate-500 text-sm mt-2">Real Telnyx calls Dashboard se banti hain. Manual/test record ke liye "Add Call Record" use karein.</p>
+                        <p class="text-slate-500 text-sm mt-2">Real Telnyx calls are started from the Dashboard. Use "Add Call Record" for manual entries or AI response testing.</p>
                     </div>
                 </td>
             </tr>`;
@@ -120,3 +120,4 @@ document.getElementById("callSearch")?.addEventListener("input", () => loadCalls
 document.getElementById("statusFilter")?.addEventListener("change", () => loadCalls());
 loadCalls();
 setInterval(loadCalls, 15000);
+

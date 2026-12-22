@@ -1,30 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Review every AI voice call: transcript, duration, status and outcome.">
+    <meta name="description" content="Review AI call records, transcripts, outcomes, and call status in AI CallHub.">
     <meta name="theme-color" content="#04070c">
     <link rel="canonical" href="https://ai-call-agent-qlee.onrender.com/calls">
     <meta name="robots" content="noindex, nofollow">
-    
-    <meta property="og:title" content="Calls — AI CallHub">
-    <meta property="og:description" content="Review every AI voice call: transcript, duration, status and outcome.">
-    <meta property="og:type" content="website">
-
     <title>Calls — AI CallHub</title>
-
     <script src="https://cdn.tailwindcss.com"></script>
-
     <link rel="stylesheet" href="/css/main.css">
     <link rel="stylesheet" href="/css/calls-polish.css">
-
-<link rel="stylesheet" href="/css/app-premium.css"></head>
-
+    <link rel="stylesheet" href="/css/app-premium.css">
+</head>
 <body class="bg-[#070B17] text-white">
-
 <div class="app-aurora" aria-hidden="true">
     <div class="app-aurora__blob app-aurora__blob--1"></div>
     <div class="app-aurora__blob app-aurora__blob--2"></div>
@@ -34,224 +23,77 @@
     <rect width="100%" height="100%" filter="url(#appGrain)"/>
 </svg>
 
-
 <div class="flex flex-col lg:flex-row min-h-screen">
-
 <%- include("components/app-sidebar", { active: "calls" }) %>
-
 <div class="flex-1 min-w-0">
+<div class="max-w-7xl mx-auto px-4 md:px-6 py-10">
 
-<div class="max-w-7xl mx-auto py-10">
-
-   <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-
-
-<div>
-    <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-xl">
-            📞
-        </div>
-
+    <div class="mb-8 flex flex-col md:flex-row md:items-start md:justify-between gap-5">
         <div>
-            <h1 class="text-3xl md:text-4xl font-bold tracking-tight">
-                Call Management
-            </h1>
+            <p class="text-xs font-semibold tracking-[0.2em] text-teal-300 uppercase mb-2">Call Management</p>
+            <h1 class="text-3xl md:text-4xl font-bold tracking-tight">Call Records</h1>
+            <p class="text-slate-400 mt-2 max-w-3xl">Review real Telnyx calls and manual test records in one place. Real outbound calls are started from the Dashboard. Use Add Call Record for manual entries or AI response testing.</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <a href="/dashboard" class="inline-flex items-center justify-center gap-2 border border-teal-500/30 bg-teal-500/10 text-teal-200 px-5 py-3 rounded-xl font-semibold hover:bg-teal-500/15 transition">Start Real Call</a>
+            <a href="/add-call" class="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-teal-500 hover:from-teal-500 hover:to-teal-400 px-5 py-3 rounded-xl font-semibold shadow-lg shadow-teal-500/20 transition">
+                <span>+</span><span>Add Call Record</span>
+            </a>
+        </div>
+    </div>
 
-            <p class="text-slate-400 mt-1">
-                Manage and review your AI voice call records.
-            </p>
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+        <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Total Calls</p><h2 id="totalCallCount" class="text-3xl font-bold mt-2 text-teal-300">0</h2></div>
+        <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Completed</p><h2 id="completedCount" class="text-3xl font-bold mt-2 text-green-400">0</h2></div>
+        <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Calling</p><h2 id="callingCount" class="text-3xl font-bold mt-2 text-yellow-400">0</h2></div>
+        <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Failed</p><h2 id="failedCount" class="text-3xl font-bold mt-2 text-red-400">0</h2></div>
+        <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Pending</p><h2 id="pendingCount" class="text-3xl font-bold mt-2 text-teal-300">0</h2></div>
+    </div>
+
+    <div class="glass rounded-3xl overflow-hidden border border-white/10 shadow-xl shadow-black/10">
+        <div class="px-6 py-5 border-b border-white/10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+                <h2 class="text-lg font-semibold">Recent Call Activity</h2>
+                <p class="text-sm text-slate-500 mt-1">Search by customer, phone number, message, role, or outcome.</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input id="callSearch" type="text" placeholder="Search calls..." class="w-full sm:w-72 px-4 py-3 rounded-xl bg-white/[0.035] border border-white/10 text-white placeholder:text-slate-500 outline-none focus:border-teal-500/60">
+                <select id="statusFilter" class="px-4 py-3 rounded-xl bg-[#111827] border border-white/10 text-white outline-none focus:border-teal-500/60">
+                    <option value="all">All statuses</option>
+                    <option value="completed">Completed</option>
+                    <option value="calling">Calling</option>
+                    <option value="pending">Pending</option>
+                    <option value="failed">Failed</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[980px]">
+                <thead class="bg-white/[0.025] border-b border-white/10">
+                    <tr>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Customer</th>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Phone</th>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Agent / Voice</th>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Status</th>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Duration</th>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Outcome / Summary</th>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="callsTable" class="divide-y divide-white/[0.06]">
+                    <tr><td colspan="7" class="px-6 py-14 text-center text-slate-400">Loading call records...</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
-
-<a
-    href="/add-call"
-    class="inline-flex items-center justify-center gap-2
-           bg-gradient-to-r from-teal-600 to-teal-500
-           hover:from-teal-500 hover:to-teal-400
-           px-6 py-3.5 rounded-xl
-           font-semibold
-           shadow-lg shadow-teal-500/20
-           hover:shadow-teal-500/40
-           hover:-translate-y-0.5
-           transition-all duration-300">
-
-    <span>＋</span>
-    <span>Add Call</span>
-
-</a>
-
-
 </div>
-
-<!-- Call Stats -->
-
-<div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-
-
-<div class="glass rounded-2xl p-5 border border-white/10 hover:border-teal-500/20 transition">
-
-    <p class="text-sm text-slate-400">
-        Total Calls
-    </p>
-
-    <h2 id="totalCallCount" class="text-3xl font-bold mt-2 text-teal-300"></h2>
-
-</div>
-
-
-<div class="glass rounded-2xl p-5 border border-white/10 hover:border-green-500/20 transition">
-
-    <p class="text-sm text-slate-400">
-        Completed
-    </p>
-
-    <h2 id="completedCount" class="text-3xl font-bold mt-2 text-green-400"></h2>
-
-</div>
-
-
-<div class="glass rounded-2xl p-5 border border-white/10 hover:border-yellow-500/20 transition">
-
-    <p class="text-sm text-slate-400">
-        Calling
-    </p>
-
-    <h2 id="callingCount" class="text-3xl font-bold mt-2 text-yellow-400"></h2>
-
-</div>
-
-
-<div class="glass rounded-2xl p-5 border border-white/10 hover:border-red-500/20 transition">
-
-    <p class="text-sm text-slate-400">
-        Failed
-    </p>
-
-    <h2 id="failedCount" class="text-3xl font-bold mt-2 text-red-400"></h2>
-
-</div>
-
-
-<div class="glass rounded-2xl p-5 border border-white/10 hover:border-teal-400/20 transition">
-
-    <p class="text-sm text-slate-400">
-        Pending
-    </p>
-
-    <h2 id="pendingCount" class="text-3xl font-bold mt-2 text-teal-300"></h2>
-
-</div>
-
-</div>
-
-<!-- Calls Table -->
-
-<div class="glass rounded-3xl overflow-hidden border border-white/10 shadow-xl shadow-black/10">
-
-
-<!-- Table Header -->
-
-<div class="px-6 py-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-
-    <div>
-        <h2 class="text-lg font-semibold">
-            Recent Calls
-        </h2>
-
-        <p class="text-sm text-slate-500 mt-1">
-            View your latest AI call activity.
-        </p>
-    </div>
-
-    <div class="flex items-center gap-2 text-xs text-slate-500">
-        <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
-        Live call records
-    </div>
-
-</div>
-
-
-<!-- Responsive Table -->
-
-<div class="overflow-x-auto">
-
-    <table class="w-full min-w-[750px]">
-
-        <thead class="bg-white/[0.025] border-b border-white/10">
-
-            <tr>
-
-                <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Customer
-                </th>
-
-                <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Phone Number
-                </th>
-
-                <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Status
-                </th>
-
-                <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Duration
-                </th>
-
-                <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Actions
-                </th>
-
-            </tr>
-
-        </thead>
-
-
-        <tbody id="callsTable" class="divide-y divide-white/[0.06]">
-
-            <tr>
-
-                <td colspan="5" class="px-6 py-14 text-center">
-
-                    <div class="flex flex-col items-center justify-center">
-
-                        <div class="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-2xl mb-4">
-                            📞
-                        </div>
-
-                        <p class="text-slate-300 font-medium">
-                            Loading calls...
-                        </p>
-
-                        <p class="text-slate-500 text-sm mt-1">
-                            Please wait while your call records are loaded.
-                        </p>
-
-                    </div>
-
-                </td>
-
-            </tr>
-
-        </tbody>
-
-    </table>
-
-</div>
-
-
-</div>
-
-</div>
-</div>
-
 </div>
 
 <script src="/js/auth.js"></script>
-    <script src="/js/toast.js"></script>
+<script src="/js/toast.js"></script>
 <script src="/js/calls.js"></script>
-
-
 <script src="/js/app-premium.js"></script>
 </body>
 </html>
