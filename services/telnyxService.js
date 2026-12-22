@@ -345,6 +345,8 @@ const parseWebhook = (body) => {
     const callLegId = payload.call_leg_id || "";
     const to = payload.to || "";
     const from = payload.from || "";
+    const hangupCause = payload.hangup_cause || payload.cause || "";
+    const ending = payload.ending || "";
 
     // Call Control commands (answer/refer) may still send custom SIP headers.
     // Keep reading them for backward compatibility.
@@ -379,6 +381,8 @@ const parseWebhook = (body) => {
         callLegId,
         to,
         from,
+        hangupCause,
+        ending,
         clientState,
         customHeaders
     };

@@ -236,6 +236,22 @@
 
         </div>
 
+        <!-- LIVE CALL STATUS -->
+        <section id="callStatusPanel" class="glass section-card rounded-2xl p-5 mb-8" aria-live="polite">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span id="callStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0"></span>
+                    <div>
+                        <h2 class="text-sm font-semibold tracking-wide uppercase text-slate-300">Live Call Status</h2>
+                        <p id="callStatusText" class="text-sm text-slate-400 mt-0.5">Ready to place a call. Dialing progress and delivery details appear here.</p>
+                    </div>
+                </div>
+                <span id="callStatusBadge" class="self-start sm:self-center px-3 py-1 rounded-full text-xs font-semibold border bg-slate-500/15 text-slate-300 border-slate-500/20">Idle</span>
+            </div>
+            <p id="callStatusReason" class="hidden mt-3 text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3"></p>
+            <div id="callStatusHistory" class="hidden mt-4 pt-4 border-t border-white/10 space-y-2"></div>
+        </section>
+
         <!-- QUICK ACTIONS -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
 

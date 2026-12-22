@@ -11,7 +11,7 @@ const callSchema = new mongoose.Schema(
     agent: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Agent",
-        required: true
+        default: null
     },
 
     // Snapshot of the agent configuration actually used on this call, so a
@@ -78,6 +78,27 @@ const callSchema = new mongoose.Schema(
     telnyxCallSessionId: {
         type: String,
         default: ""
+    },
+
+    // Delivery/lifecycle diagnostics shown in the dashboard and Call Management.
+    // Written from Telnyx webhook events so a non-delivered call has a clear reason.
+    lastEvent: {
+        type: String,
+        default: ""
+    },
+
+    hangupCause: {
+        type: String,
+        default: ""
+    },
+
+    failureReason: {
+        type: String,
+        default: ""
+    },
+
+    answeredAt: {
+        type: Date
     },
 
     status: {

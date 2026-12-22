@@ -475,6 +475,135 @@ async function loadCallAgents() {
 loadCallAgents();
 
 // ===============================
+// Live Call Status & Delivery Reason
+// ===============================
+
+const CALL_STATUS_META = {
+    idle:       { label: "Idle",          dot: "bg-slate-500",                badge: "bg-slate-500/15 text-slate-300 border-slate-500/20" },
+    initiating: { label: "Dialing",       dot: "bg-teal-400 animate-pulse",   badge: "bg-teal-500/15 text-teal-300 border-teal-500/20" },
+    ringing:    { label: "Ringing",       dot: "bg-amber-400 animate-pulse",  badge: "bg-amber-500/15 text-amber-300 border-amber-500/20" },
+    connected:  { label: "Connected",     dot: "bg-green-400 animate-pulse",  badge: "bg-green-500/15 text-green-300 border-green-500/20" },
+    completed:  { label: "Completed",     dot: "bg-green-400",                badge: "bg-green-500/15 text-green-300 border-green-500/20" },
+    failed:     { label: "Not Delivered", dot: "bg-red-400",                  badge: "bg-red-500/15 text-red-300 border-red-500/20" }
+};
+
+function setStatus(message, type = "initiating") {
+    const meta = CALL_STATUS_META[type] || CALL_STATUS_META.idle;
+    const textEl = document.getElementById("callStatusText");
+    const dotEl = document.getElementById("callStatusDot");
+    const badgeEl = document.getElementById("callStatusBadge");
+    const reasonEl = document.getElementById("callStatusReason");
+
+    if (textEl) textEl.textContent = message;
+    if (dotEl) dotEl.className = "w-2.5 h-2.5 rounded-full shrink-0 " + meta.dot;
+    if (badgeEl) {
+        badgeEl.textContent = meta.label;
+        badgeEl.className = "self-start sm:self-center px-3 py-1 rounded-full text-xs font-semibold border " + meta.badge;
+    }
+    if (reasonEl && type !== "failed") {
+        reasonEl.classList.add("hidden");
+        reasonEl.textContent = "";
+    }
+}
+window.setStatus = setStatus;
+
+function statusFromCall(call) {
+    if (call.status === "failed") return "failed";
+    if (call.status === "completed") return "completed";
+    if (call.lastEvent === "call.answered" || call.answeredAt) return "connected";
+    if (call.lastEvent === "call.ringing") return "ringing";
+    return "initiating";
+}
+
+function statusMessage(call) {
+    const number = call.phoneNumber ? " to " + call.phoneNumber : "";
+    switch (statusFromCall(call)) {
+        case "failed":
+            return "Call did not reach the customer" + number + ".";
+        case "completed":
+            return "Call completed" + number + " (" + (call.duration || 0) + " sec).";
+        case "connected":
+            return "Connected" + number + " — AI agent is speaking.";
+        case "ringing":
+            return "Ringing customer" + number + "...";
+        default:
+            return "Initiating outbound call" + number + "...";
+    }
+}
+
+function renderCallStatus(calls) {
+    if (!Array.isArray(calls) || !calls.length) return;
+    const latest = calls[0];
+    setStatus(statusMessage(latest), statusFromCall(latest));
+
+    const reasonEl = document.getElementById("callStatusReason");
+    if (reasonEl) {
+        if (latest.failureReason) {
+            reasonEl.textContent = "Reason: " + latest.failureReason;
+            reasonEl.classList.remove("hidden");
+        } else {
+            reasonEl.classList.add("hidden");
+            reasonEl.textContent = "";
+        }
+    }
+
+    const historyEl = document.getElementById("callStatusHistory");
+    if (historyEl) {
+        const previous = calls.slice(1, 5);
+        if (!previous.length) {
+            historyEl.classList.add("hidden");
+            historyEl.innerHTML = "";
+            return;
+        }
+        historyEl.innerHTML = previous.map(c => {
+            const meta = CALL_STATUS_META[statusFromCall(c)] || CALL_STATUS_META.idle;
+            const tone = meta.badge.split(" ")[1] || "text-slate-300";
+            return `<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="text-slate-300">${escapeHtml(c.phoneNumber || "Unknown number")}</span>
+                <span class="font-semibold ${tone}">${escapeHtml(meta.label)}</span>
+                <span class="text-slate-500 w-full">${escapeHtml(c.failureReason || ("Last event: " + (c.lastEvent || "recorded")))}</span>
+            </div>`;
+        }).join("");
+        historyEl.classList.remove("hidden");
+    }
+}
+
+let callStatusPollTimer = null;
+
+async function loadCallStatus() {
+    try {
+        const res = await fetch("/telnyx/call-status", {
+            headers: { Authorization: "Bearer " + token }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data && data.success) {
+            const calls = data.data || [];
+            renderCallStatus(calls);
+            return calls;
+        }
+    } catch (_) {
+        // Status polling is advisory; never interrupt dialing.
+    }
+    return [];
+}
+
+function startCallStatusPolling() {
+    if (callStatusPollTimer) clearInterval(callStatusPollTimer);
+    let attempts = 0;
+    callStatusPollTimer = setInterval(async () => {
+        attempts++;
+        const calls = await loadCallStatus();
+        const latest = calls[0];
+        if ((latest && ["completed", "failed"].includes(statusFromCall(latest))) || attempts >= 40) {
+            clearInterval(callStatusPollTimer);
+            callStatusPollTimer = null;
+        }
+    }, 2500);
+}
+
+loadCallStatus();
+
+// ===============================
 // Start AI Call
 // ===============================
 
@@ -501,7 +630,7 @@ if (startCallBtn) {
 
         if (rawTo && !/^\+[1-9]\d{6,14}$/.test(to)) {
 
-            showToast("❌ Number + country code se likhein, e.g. +923001234567", "error");
+            showToast("Enter a valid number with country code, e.g. +923001234567", "error");
             startCallBtn.disabled = false;
             return;
 
@@ -533,9 +662,10 @@ if (startCallBtn) {
 
             if (res.ok && data && data.success) {
 
-                showToast("📞 Calling " + (to || "your saved number") + " via Telnyx...", "success");
-
-                if (window.setStatus) setStatus("Outbound call initiated...", "live");
+                const destination = to || "your saved number";
+                showToast("Calling " + destination + " via Telnyx...", "success");
+                setStatus("Initiating outbound call to " + destination + "...", "initiating");
+                startCallStatusPolling();
 
                 return;
 
@@ -543,19 +673,24 @@ if (startCallBtn) {
 
             const message =
                 (data && data.message) ||
-                "Telnyx call failed. Check your Telnyx settings and try again.";
+                "Telnyx could not start the call. Please check your Telnyx settings and try again.";
 
-            showToast("❌ " + message, "error");
+            showToast(message, "error");
+            setStatus("Call could not be placed.", "failed");
 
-            if (window.setStatus) setStatus("Call failed: " + message, "error");
+            const reasonEl = document.getElementById("callStatusReason");
+            if (reasonEl) {
+                reasonEl.textContent = "Reason: " + message;
+                reasonEl.classList.remove("hidden");
+            }
+            loadCallStatus();
 
         } catch (err) {
 
             console.error("Telnyx start-call failed:", err);
 
-            showToast("❌ Unable to start the call. Please try again.", "error");
-
-            if (window.setStatus) setStatus("Call failed", "error");
+            showToast("Unable to start the call. Please try again.", "error");
+            setStatus("Call could not be placed.", "failed");
 
         } finally {
 

@@ -33,7 +33,7 @@ async function loadCalls() {
         const q = (document.getElementById("callSearch")?.value || "").toLowerCase().trim();
         const statusFilter = document.getElementById("statusFilter")?.value || "all";
         const filtered = calls.filter(c => {
-            const hay = `${c.customerName || ""} ${c.phoneNumber || ""} ${c.customerMessage || ""} ${c.outcome || ""} ${c.agent?.companyName || ""} ${c.agentRole || c.agent?.role || ""}`.toLowerCase();
+            const hay = `${c.customerName || ""} ${c.phoneNumber || ""} ${c.customerMessage || ""} ${c.outcome || ""} ${c.failureReason || ""} ${c.agent?.companyName || ""} ${c.agentRole || c.agent?.role || ""}`.toLowerCase();
             const okQ = !q || hay.includes(q);
             const okS = statusFilter === "all" || c.status === statusFilter;
             return okQ && okS;
@@ -58,7 +58,7 @@ async function loadCalls() {
         filtered.forEach(call => {
             const role = call.agentRole || call.agent?.role || "-";
             const voice = call.agentVoice || call.agent?.voice || "-";
-            const outcome = call.outcome || (call.callSummary ? String(call.callSummary).slice(0, 60) : "-");
+            const outcome = call.failureReason || call.outcome || (call.callSummary ? String(call.callSummary).slice(0, 60) : "-");
             table.innerHTML += `
             <tr class="hover:bg-white/[0.02] transition">
                 <td class="px-5 py-4">

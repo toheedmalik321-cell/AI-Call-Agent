@@ -79,6 +79,13 @@ async function loadCall() {
         document.getElementById("status").innerText =
             call.status || "-";
 
+        const failureEl = document.getElementById("failureReason");
+        if (failureEl) {
+            failureEl.innerText =
+                call.failureReason ||
+                (call.lastEvent ? "Last event: " + call.lastEvent : "No delivery issue reported");
+        }
+
         document.getElementById("duration").innerText =
             (call.duration || 0) + " sec";
 

@@ -17,6 +17,9 @@ const Call = require("../models/call");
 // Browser UI -> start an outbound Telnyx call
 router.post("/telnyx/start-call", auth, callLimiter, controller.startCall);
 
+// Browser UI -> live delivery status and reason for recent call attempts
+router.get("/telnyx/call-status", auth, controller.callStatus);
+
 // Webhook — Telnyx posts call events here (Ed25519 signature-verified)
 router.post("/telnyx/incoming", telnyxWebhook, controller.webhook);
 

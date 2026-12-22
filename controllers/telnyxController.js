@@ -49,11 +49,61 @@ const isEnded = (ctx) => Boolean(ctx && ctx.ended);
 // the WebSocket handler can verify the HMAC before accepting the socket.
 const wsUrl = (streamId) => telnyx.mediaStreamUrl(streamId);
 
+// Explain a Telnyx hangup cause in clear, professional English so the user can
+// see exactly why a call did not reach a person.
+const describeHangup = (cause, wasAnswered) => {
+    const code = String(cause || "").toLowerCase().trim();
+    if (wasAnswered) return "";
+    if (/no_answer|timeout|unanswered|no-answer/.test(code)) {
+        return "The customer did not answer before the call timed out.";
+    }
+    if (/busy/.test(code)) {
+        return "The customer's line is busy right now.";
+    }
+    if (/call_rejected|rejected|declined/.test(code)) {
+        return "The call was rejected at the destination.";
+    }
+    if (/invalid|unallocated|not_found|no_route|unroutable|nondialable/.test(code)) {
+        return "The destination number is invalid or cannot be reached.";
+    }
+    if (/subscriber_absent/.test(code)) {
+        return "The destination subscriber is currently unavailable.";
+    }
+    if (/network|route|gateway|service_unavailable/.test(code)) {
+        return "The carrier network could not connect the call.";
+    }
+    if (!code || /normal_clearing|normal/.test(code)) {
+        return "The call ended before anyone answered (voicemail or automated menu).";
+    }
+    return "The call was not answered (" + String(cause).replace(/[_-]+/g, " ").trim() + ").";
+};
+
+const callStatus = async (req, res) => {
+    try {
+        const calls = await Call.find({ user: req.user.id, provider: "telnyx" })
+            .sort({ createdAt: -1 })
+            .limit(8)
+            .select(
+                "phoneNumber status lastEvent hangupCause failureReason answeredAt " +
+                "startedAt endedAt duration telnyxCallControlId agentRole agentVoice"
+            );
+        return res.json({ success: true, data: calls });
+    } catch (err) {
+        console.error("Telnyx call-status error:", err.message);
+        return res.status(500).json({ success: false, message: "Unable to load call status" });
+    }
+};
+
 // ==========================================
 // Start Call (browser -> phone)
 // ==========================================
 
 const startCall = async (req, res) => {
+    let to = "";
+    let agentId = "";
+    let agentRole = "";
+    let agentVoice = "";
+
     try {
         if (!telnyx.hasTelnyx()) {
             return res.status(404).json({
@@ -66,7 +116,7 @@ const startCall = async (req, res) => {
         // A caller may dial any E.164 number from the dashboard. Never pass
         // raw user input to Telnyx without normalising and validating it.
         const rawTo = (req.body && req.body.to) || "";
-        let to = rawTo ? String(rawTo).replace(/[\s()\-]/g, "") : "";
+        to = rawTo ? String(rawTo).replace(/[\s()\-]/g, "") : "";
         if (to.startsWith("00")) to = "+" + to.slice(2);
         if (to && !to.startsWith("+")) {
             if (/^03\d{9}$/.test(to)) to = "+92" + to.slice(1);
@@ -85,11 +135,11 @@ const startCall = async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid agent selected" });
         }
 
-        let agentId = "";
+        let agent = null;
         try {
             const query = { user: req.user.id, isActive: true };
             if (requestedAgentId) query._id = requestedAgentId;
-            const agent = await Agent.findOne(query).select("_id").lean();
+            agent = await Agent.findOne(query).select("_id role voice").lean();
 
             if (requestedAgentId && !agent) {
                 return res.status(404).json({
@@ -97,12 +147,17 @@ const startCall = async (req, res) => {
                     message: "Selected agent is not active or does not belong to your account"
                 });
             }
-            if (agent) agentId = agent._id.toString();
         } catch (_) {
             if (requestedAgentId) {
                 return res.status(500).json({ success: false, message: "Unable to verify selected agent" });
             }
-            agentId = "";
+            agent = null;
+        }
+
+        if (agent) {
+            agentId = agent._id.toString();
+            agentRole = normalizeRole(agent.role);
+            agentVoice = telnyx.resolveVoice(agent.voice);
         }
 
         if (!to) {
@@ -124,17 +179,61 @@ const startCall = async (req, res) => {
             agentId
         });
 
-        console.log("Telnyx call created:", result.call_control_id);
+        const callControlId = result.call_control_id || "";
+        console.log("Telnyx call created:", callControlId);
+
+        // Record the attempt right away. Without this, calls that never get
+        // answered leave no trace and the dashboard cannot explain what happened.
+        let callId = "";
+        try {
+            const call = await Call.create({
+                user: req.user.id,
+                agent: agentId || null,
+                agentRole,
+                agentVoice,
+                customerName: "Phone Customer",
+                phoneNumber: to,
+                provider: "telnyx",
+                telnyxCallControlId: callControlId,
+                telnyxCallSessionId: result.call_session_id || "",
+                status: "calling",
+                lastEvent: "call.initiated",
+                startedAt: new Date()
+            });
+            callId = call._id.toString();
+        } catch (dbErr) {
+            console.error("Telnyx attempt record error:", dbErr.message);
+        }
 
         return res.json({
             success: true,
-            message: "Call ringing " + to,
-            callControlId: result.call_control_id || ""
+            message: "Calling " + to,
+            callControlId,
+            callId
         });
 
     } catch (err) {
         console.error("Telnyx start-call error:", err.message);
-        return res.status(500).json({ success: false, message: err.message });
+        const reason = "Telnyx could not place the call: " + (err.message || "Unknown error");
+        try {
+            await Call.create({
+                user: req.user.id,
+                agent: agentId || null,
+                agentRole,
+                agentVoice,
+                customerName: "Phone Customer",
+                phoneNumber: to,
+                provider: "telnyx",
+                status: "failed",
+                lastEvent: "call.create_error",
+                failureReason: reason,
+                startedAt: new Date(),
+                endedAt: new Date()
+            });
+        } catch (_) {
+            // Diagnostics must never mask the original API error.
+        }
+        return res.status(500).json({ success: false, message: reason });
     }
 };
 
@@ -152,10 +251,14 @@ const webhook = async (req, res) => {
 
         if (!evt.callControlId) return;
 
-        if (evt.eventType === "call.answered") {
+        if (evt.eventType === "call.initiated" || evt.eventType === "call.ringing") {
+            await onProgress(evt);
+        } else if (evt.eventType === "call.answered") {
             await onAnswered(evt);
         } else if (evt.eventType === "call.hangup") {
             await onHangup(evt);
+        } else if (evt.eventType === "call.failed" || evt.eventType === "call.rejected") {
+            await onHangup(evt, true);
         } else if (evt.eventType === "call.speak.ended") {
             // Telnyx confirms exactly when TTS finished. Clear the STT mute as
             // soon as it ends so the next customer question is captured at once.
@@ -164,6 +267,22 @@ const webhook = async (req, res) => {
         }
     } catch (err) {
         console.error("Telnyx webhook error:", err.message);
+    }
+};
+
+const onProgress = async (evt) => {
+    try {
+        await Call.findOneAndUpdate(
+            {
+                provider: "telnyx",
+                telnyxCallControlId: evt.callControlId,
+                status: { $in: ["pending", "calling"] }
+            },
+            { lastEvent: evt.eventType, status: "calling", failureReason: "" },
+            { sort: { createdAt: -1 } }
+        );
+    } catch (err) {
+        console.error("Telnyx onProgress error:", err.message);
     }
 };
 
@@ -210,20 +329,27 @@ const onAnswered = async (evt) => {
 
         console.log("Telnyx agent selected:", { agentId, role, voice });
 
-        const call = await Call.create({
-            user: agent.user,
-            agent: agent._id,
-            customerName: "Phone Customer",
-            phoneNumber: evt.to || process.env.TELNYX_PHONE_NUMBER || "",
-            transcript: "",
-            provider: "telnyx",
-            telnyxCallControlId: evt.callControlId,
-            telnyxCallSessionId: evt.callSessionId,
-            agentRole: role,
-            agentVoice: voice,
-            status: "calling",
-            startedAt: new Date()
-        });
+        // Reuse the attempt created at dial time when present; create one only
+        // for inbound or legacy calls. This keeps a single record per call id.
+        const call = await Call.findOneAndUpdate(
+            { provider: "telnyx", telnyxCallControlId: evt.callControlId },
+            {
+                user: agent.user,
+                agent: agent._id,
+                customerName: "Phone Customer",
+                phoneNumber: evt.to || process.env.TELNYX_PHONE_NUMBER || "",
+                provider: "telnyx",
+                telnyxCallControlId: evt.callControlId,
+                telnyxCallSessionId: evt.callSessionId,
+                agentRole: role,
+                agentVoice: voice,
+                status: "calling",
+                lastEvent: "call.answered",
+                answeredAt: new Date(),
+                failureReason: ""
+            },
+            { new: true, upsert: true, setDefaultsOnInsert: true, sort: { createdAt: -1 } }
+        );
 
         const greeting = await generateAIResponse(
             START_PROMPT,
@@ -264,27 +390,70 @@ const onAnswered = async (evt) => {
     }
 };
 
-const onHangup = async (evt) => {
+const onHangup = async (evt, forcedFailure = false) => {
     try {
         // Find the call by call-control id and finish any open session
         const call = await Call.findOne({
             provider: "telnyx",
             telnyxCallControlId: evt.callControlId
-        });
-
-        if (!call) return;
+        }).sort({ createdAt: -1 });
 
         for (const [key, value] of activeCalls.entries()) {
             if (value.callControlId === evt.callControlId) activeCalls.delete(key);
         }
 
-        if (call.status === "completed") return;
+        const wasAnswered = Boolean(call && call.answeredAt);
+        const endedAt = new Date();
+        const duration = call && call.startedAt
+            ? Math.max(0, Math.round((endedAt.getTime() - new Date(call.startedAt).getTime()) / 1000))
+            : 0;
+        const reason = forcedFailure
+            ? (describeHangup(evt.hangupCause, false) ||
+                "Telnyx could not deliver the call to the customer.")
+            : describeHangup(evt.hangupCause, wasAnswered);
 
-        const duration = Math.round((Date.now() - new Date(call.startedAt).getTime()) / 1000);
+        if (!call) {
+            // Only create a failed record for one of our own outbound attempts.
+            const userId = (evt.clientState && evt.clientState.userId) || "";
+            if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+                await Call.create({
+                    user: userId,
+                    agent: null,
+                    customerName: "Phone Customer",
+                    phoneNumber: evt.to || "",
+                    provider: "telnyx",
+                    telnyxCallControlId: evt.callControlId,
+                    status: "failed",
+                    lastEvent: evt.eventType,
+                    hangupCause: evt.hangupCause || "",
+                    failureReason: reason || "The call ended before it was answered.",
+                    startedAt: new Date(endedAt.getTime() - duration * 1000),
+                    endedAt,
+                    duration
+                });
+            }
+            return;
+        }
+
+        if (call.status === "completed" || call.status === "failed") {
+            // Preserve the first terminal outcome, but keep the latest diagnostics.
+            await Call.findByIdAndUpdate(call._id, {
+                lastEvent: evt.eventType,
+                hangupCause: evt.hangupCause || call.hangupCause || ""
+            });
+            return;
+        }
+
+        const failed = forcedFailure || !wasAnswered;
 
         await Call.findByIdAndUpdate(call._id, {
-            status: "completed",
-            endedAt: new Date(),
+            status: failed ? "failed" : "completed",
+            lastEvent: evt.eventType,
+            hangupCause: evt.hangupCause || "",
+            failureReason: failed
+                ? (reason || "The call could not be delivered to the customer.")
+                : "",
+            endedAt,
             duration
         });
 
@@ -377,6 +546,7 @@ module.exports = {
     isSpeaking,
     isEnded,
     startCall,
+    callStatus,
     webhook,
     onAnswered,
     onHangup,
