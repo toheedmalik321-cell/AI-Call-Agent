@@ -86,35 +86,41 @@
 </head>
 <body class="has-lamp-auth bg-[#070B17] text-white min-h-screen overflow-x-hidden">
 
-    <!-- Hanging pendant lamp with pull chain -->
+    <!-- Designer arc floor lamp with slim pole and pull chain -->
     <div class="lamp-ambient" aria-hidden="true"></div>
     <div class="lamp-scene-layer">
         <div class="lamp-stage" aria-hidden="true">
+            <div class="lamp-silhouette-glow"></div>
             <div class="lamp-light-cone"></div>
             <div class="lamp-orb-glow"></div>
             <div class="lamp-floor-pool"></div>
         </div>
         <button type="button" class="lamp-pull" id="lampPull" aria-label="Turn on light" aria-pressed="false">
-            <svg class="lamp-svg" viewBox="0 0 360 640" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <svg class="lamp-svg" viewBox="0 0 340 660" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <defs>
-                    <linearGradient id="lampMetal" x1="60" y1="210" x2="300" y2="340" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stop-color="#6b7482"/>
-                        <stop offset="0.28" stop-color="#3b434f"/>
-                        <stop offset="0.68" stop-color="#222832"/>
-                        <stop offset="1" stop-color="#11151c"/>
+                    <linearGradient id="lampPole" x1="70" y1="140" x2="190" y2="620" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" stop-color="#d8dee8"/>
+                        <stop offset="0.45" stop-color="#8c95a3"/>
+                        <stop offset="1" stop-color="#5c6470"/>
                     </linearGradient>
-                    <linearGradient id="lampRim" x1="60" y1="320" x2="300" y2="340" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stop-color="#8891a0"/>
-                        <stop offset="0.5" stop-color="#ced5e0"/>
-                        <stop offset="1" stop-color="#6c7482"/>
+                    <linearGradient id="lampShade" x1="115" y1="170" x2="275" y2="300" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" stop-color="#8a94a3"/>
+                        <stop offset="0.32" stop-color="#4c5562"/>
+                        <stop offset="0.75" stop-color="#2b323d"/>
+                        <stop offset="1" stop-color="#171c24"/>
                     </linearGradient>
-                    <linearGradient id="lampCanopy" x1="140" y1="0" x2="220" y2="30" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stop-color="#5c6470"/>
-                        <stop offset="0.5" stop-color="#b8c0cc"/>
-                        <stop offset="1" stop-color="#4a515c"/>
+                    <linearGradient id="lampRim" x1="100" y1="290" x2="280" y2="305" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" stop-color="#aab3c0"/>
+                        <stop offset="0.5" stop-color="#e3e8f0"/>
+                        <stop offset="1" stop-color="#8a93a1"/>
+                    </linearGradient>
+                    <linearGradient id="lampBase" x1="45" y1="615" x2="155" y2="640" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" stop-color="#b8c0cb"/>
+                        <stop offset="0.5" stop-color="#7e8795"/>
+                        <stop offset="1" stop-color="#4b525e"/>
                     </linearGradient>
                     <radialGradient id="lampInnerGlow" cx="0.5" cy="0.5" r="0.5">
-                        <stop offset="0" stop-color="#fffdf0" stop-opacity="1"/>
+                        <stop offset="0" stop-color="#fffdf0"/>
                         <stop offset="0.45" stop-color="#ffe89a" stop-opacity="0.95"/>
                         <stop offset="1" stop-color="#f0bf58" stop-opacity="0"/>
                     </radialGradient>
@@ -124,29 +130,32 @@
                     </radialGradient>
                 </defs>
 
-                <!-- Ceiling canopy and hanging cord -->
-                <ellipse cx="180" cy="8" rx="42" ry="9" fill="url(#lampCanopy)"/>
-                <rect x="150" y="8" width="60" height="10" rx="5" fill="#3b424d"/>
-                <path d="M180 18 L180 206" stroke="#7c8593" stroke-width="2.5"/>
-                <path d="M180 18 L180 206" stroke="rgba(255,255,255,.18)" stroke-width="0.8"/>
+                <!-- Slim designer arc pole -->
+                <path d="M98 618 L98 240 C98 178 128 150 190 150" stroke="url(#lampPole)" stroke-width="4.5" stroke-linecap="round"/>
+                <path d="M98 618 L98 240 C98 178 128 150 190 150" stroke="rgba(255,255,255,.22)" stroke-width="1" stroke-linecap="round"/>
 
-                <!-- Socket collar -->
-                <rect x="166" y="196" width="28" height="30" rx="6" fill="url(#lampCanopy)"/>
-                <rect x="171" y="222" width="18" height="8" rx="3" fill="#2a303a"/>
+                <!-- Minimalist flat base -->
+                <ellipse cx="98" cy="624" rx="56" ry="9" fill="url(#lampBase)"/>
+                <ellipse cx="98" cy="620" rx="40" ry="5" fill="#3a414c"/>
+                <rect x="94" y="606" width="8" height="14" rx="3" fill="url(#lampPole)"/>
 
-                <!-- Pendant shade (no exposed bulb) -->
-                <path class="lamp-shade" d="M180 218 C116 218 74 266 56 338 C104 356 256 356 304 338 C286 266 244 218 180 218 Z" fill="url(#lampMetal)"/>
-                <path d="M180 224 C128 224 92 264 74 326" stroke="rgba(255,255,255,.14)" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M180 224 C232 224 268 264 286 326" stroke="rgba(0,0,0,.32)" stroke-width="2.5" stroke-linecap="round"/>
-                <ellipse cx="180" cy="338" rx="124" ry="18" fill="#0d1118" stroke="url(#lampRim)" stroke-width="3"/>
-                <ellipse class="lamp-inner-glow" cx="180" cy="338" rx="112" ry="14" fill="url(#lampInnerGlow)"/>
-                <ellipse class="lamp-rim-glow" cx="180" cy="350" rx="150" ry="46" fill="url(#lampRimGlow)"/>
+                <!-- Shade collar + brass accent -->
+                <rect x="182" y="148" width="16" height="26" rx="4" fill="url(#lampPole)"/>
+                <rect x="176" y="168" width="28" height="5" rx="2.5" fill="#c9a86a"/>
 
-                <!-- Pull chain and weighted wooden/metal knob -->
+                <!-- Tapered designer shade (no exposed bulb) -->
+                <path class="lamp-shade" d="M190 172 C154 172 132 216 112 288 C150 302 230 302 268 288 C248 216 226 172 190 172 Z" fill="url(#lampShade)" stroke="rgba(226,232,240,.22)" stroke-width="1.2"/>
+                <path d="M190 178 C162 178 144 216 126 280" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-linecap="round"/>
+                <ellipse cx="190" cy="288" rx="78" ry="12" fill="#0e121a" stroke="url(#lampRim)" stroke-width="2.5"/>
+                <ellipse class="lamp-inner-glow" cx="190" cy="288" rx="70" ry="9" fill="url(#lampInnerGlow)"/>
+                <ellipse class="lamp-rim-glow" cx="190" cy="298" rx="110" ry="34" fill="url(#lampRimGlow)"/>
+                <ellipse class="lamp-shade-lit" cx="190" cy="288" rx="76" ry="11" stroke="#ffe6a3" stroke-width="1.5" opacity="0"/>
+
+                <!-- Pull chain with weighted accent knob -->
                 <g class="lamp-chain-group">
-                    <path d="M276 343 L276 470" stroke="#9aa3b1" stroke-width="1.6" stroke-dasharray="2 3"/>
-                    <circle cx="276" cy="478" r="10" fill="url(#lampCanopy)"/>
-                    <circle cx="276" cy="478" r="5" fill="#2b313b"/>
+                    <path d="M248 294 L248 416" stroke="#a9b2c0" stroke-width="1.5" stroke-dasharray="2 3"/>
+                    <circle cx="248" cy="424" r="8.5" fill="url(#lampPole)"/>
+                    <circle cx="248" cy="424" r="4" fill="#2b313b"/>
                 </g>
             </svg>
         </button>
@@ -176,7 +185,7 @@
     <div class="auth-reveal-wrap">
     <!-- Main -->
     <main class="relative z-10 min-h-screen flex items-center justify-center px-5 py-10">
-        <div class="w-full max-w-md">
+        <div class="w-full max-w-lg">
 
             <!-- Brand -->
             <div class="text-center mb-7">
@@ -190,14 +199,14 @@
             </div>
 
             <!-- Login Card -->
-            <div class="login-card rounded-3xl p-7 sm:p-9">
+            <div class="login-card rounded-3xl p-8 sm:p-11">
                 <!-- Header -->
                 <div class="text-center mb-8">
                     <div class="mx-auto mb-5 w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-2xl shadow-lg shadow-teal-500/10">
                         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 7.5-7 9-4-1.5-7-4-7-9V6l7-3z" stroke="#5eead4" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12l2 2 4-5" stroke="#5eead4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </div>
                     <span class="auth-eyebrow">Welcome to AI CallHub</span>
-                    <h1 class="auth-display auth-title text-3xl sm:text-4xl font-extrabold">Welcome <span class="auth-script">Back</span></h1>
+                    <h1 class="auth-display auth-title text-4xl sm:text-5xl font-extrabold">Welcome <span class="auth-script">Back</span></h1>
                     <p class="auth-subtitle mt-2.5">Your AI voice workspace is ready when you are.</p>
                 </div>
 
@@ -255,10 +264,14 @@
                 </div>
 
                 <!-- Divider -->
-                <div class="flex items-center gap-3 my-6">
-                    <div class="h-px flex-1 bg-white/10"></div>
-                    <span class="auth-divider-text">New to AI CallHub?</span>
-                    <div class="h-px flex-1 bg-white/10"></div>
+                <div class="auth-divider">
+                    <div class="line"></div>
+                    <span class="auth-divider-text">
+                        <span class="spark"></span>
+                        New to <span class="brand-italic">AI CallHub</span>?
+                        <span class="spark"></span>
+                    </span>
+                    <div class="line"></div>
                 </div>
 
                 <!-- Register -->

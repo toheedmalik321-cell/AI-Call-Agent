@@ -1,100 +1,112 @@
 ﻿/* =========================================================
-   AI CallHub - Auth lamp scene (hanging pendant + pull chain)
-   Split layout: lamp on the left, login/signup on the right
+   AI CallHub - Auth lamp scene
+   Designer arc floor lamp: slim pole, tapered shade, pull chain
+   Split 50/50: lamp left, login/signup right
    ========================================================= */
 body.has-lamp-auth {
   background: #05070d !important;
   min-height: 100vh;
   display: grid;
-  grid-template-columns: minmax(420px, 0.92fr) minmax(420px, 1.08fr);
+  grid-template-columns: 1fr 1fr;
   align-items: stretch;
 }
 
 .lamp-ambient {
   position: fixed; inset: 0; pointer-events: none; z-index: 5;
   background:
-    radial-gradient(1100px 700px at 24% 14%, rgba(255,230,160,.26), transparent 44%),
-    radial-gradient(1000px 800px at 62% 52%, rgba(255,214,130,.10), transparent 58%);
+    radial-gradient(1100px 700px at 24% 14%, rgba(255,230,160,.24), transparent 44%),
+    radial-gradient(1000px 800px at 64% 52%, rgba(255,214,130,.09), transparent 58%);
   opacity: 0; transition: opacity .8s ease;
 }
 
 .lamp-scene-layer {
   position: relative; grid-column: 1; min-height: 100vh;
   z-index: 40; pointer-events: none; overflow: hidden;
-  background: radial-gradient(ellipse 90% 80% at 50% 35%, #10151f 0%, #070a11 62%, #04060b 100%);
-  border-right: 1px solid rgba(255,255,255,.06);
+  background:
+    radial-gradient(ellipse 85% 75% at 55% 42%, #141a26 0%, #090d15 62%, #05070d 100%);
+  border-right: 1px solid rgba(255,255,255,.07);
 }
 
 .lamp-stage { position: absolute; inset: 0; }
 
-/* Warm light cone projected down and toward the form */
+/* Light emission: from under the shade toward the form */
 .lamp-light-cone {
-  position: absolute; left: 50%; top: 300px;
-  width: 1080px; height: 980px;
-  transform: translateX(-46%) scale(.94);
-  background: conic-gradient(from 152deg at 50% 0%,
+  position: absolute; left: 52%; top: 270px;
+  width: 1080px; height: 960px;
+  transform: translateX(-44%) scale(.94);
+  background: conic-gradient(from 150deg at 44% 0%,
     transparent 0 12%,
     rgba(255,244,210,.08) 16%,
-    rgba(255,234,170,.32) 22%,
-    rgba(255,222,140,.16) 30%,
+    rgba(255,234,170,.32) 23%,
+    rgba(255,222,140,.16) 31%,
     rgba(255,244,210,.05) 38%,
     transparent 44%, transparent 100%);
   filter: blur(14px); opacity: 0;
   transition: opacity .8s ease, transform .9s ease;
 }
 .lamp-orb-glow {
-  position: absolute; left: 50%; top: 255px;
-  width: 700px; height: 700px; transform: translateX(-50%) scale(.9);
+  position: absolute; left: 50%; top: 230px;
+  width: 720px; height: 720px; transform: translateX(-44%) scale(.9);
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 18%,
-    rgba(255,250,225,.65) 0%,
-    rgba(255,234,165,.38) 16%,
-    rgba(255,214,110,.16) 34%,
-    rgba(255,214,110,.06) 50%,
+  background: radial-gradient(circle at 48% 18%,
+    rgba(255,250,225,.62) 0%,
+    rgba(255,234,165,.36) 16%,
+    rgba(255,214,110,.15) 34%,
+    rgba(255,214,110,.05) 50%,
     transparent 70%);
   filter: blur(18px); opacity: 0;
   transition: opacity .8s ease, transform .9s ease;
 }
 .lamp-floor-pool {
-  position: absolute; left: 50%; bottom: 60px;
-  width: 620px; height: 170px; transform: translateX(-45%);
+  position: absolute; left: 46%; bottom: 70px;
+  width: 560px; height: 150px; transform: translateX(-45%);
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(255,236,175,.46), rgba(255,222,140,.14) 42%, transparent 72%);
-  filter: blur(20px); opacity: 0; transition: opacity .8s ease;
+  background: radial-gradient(ellipse at center, rgba(255,236,175,.45), rgba(255,222,140,.13) 42%, transparent 72%);
+  filter: blur(18px); opacity: 0; transition: opacity .8s ease;
 }
 
-/* The whole pendant lamp is the interactive control */
+/* Subtle silhouette visibility even before the light is turned on */
+.lamp-silhouette-glow {
+  position: absolute; left: 50%; top: 120px;
+  width: 460px; height: 620px; transform: translateX(-48%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(148,163,184,.13), transparent 68%);
+  filter: blur(24px);
+}
+
+/* The whole lamp is the interactive control */
 .lamp-pull {
-  position: absolute; left: 50%; top: 22px;
-  width: min(390px, 92%); height: 660px;
+  position: absolute; left: 50%; top: 18px;
+  width: min(400px, 92%); height: 670px;
   transform: translateX(-50%);
   background: transparent; border: 0; padding: 0;
   cursor: pointer; pointer-events: auto; z-index: 70;
   -webkit-tap-highlight-color: transparent;
 }
 .lamp-svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.lamp-chain-group { transition: transform .18s ease; transform-box: fill-box; transform-origin: top center; }
+.lamp-chain-group { transition: transform .18s ease; }
 .lamp-pull:hover .lamp-chain-group { transform: translateY(7px); }
 .lamp-pull:active .lamp-chain-group { transform: translateY(16px); }
-.lamp-pull:focus-visible { outline: 2px solid #5eead4; outline-offset: -30px; border-radius: 30px; }
+.lamp-pull:focus-visible { outline: 2px solid #5eead4; outline-offset: -40px; border-radius: 30px; }
 
-.lamp-inner-glow, .lamp-rim-glow { opacity: 0; transition: opacity .6s ease; }
+.lamp-inner-glow, .lamp-rim-glow, .lamp-shade-lit { opacity: 0; transition: opacity .6s ease; }
 .lamp-shade { transition: filter .6s ease; }
 
-body.has-lamp-auth.lamp-lit .lamp-inner-glow { opacity: 1; }
-body.has-lamp-auth.lamp-lit .lamp-rim-glow { opacity: 1; }
+body.has-lamp-auth.lamp-lit .lamp-inner-glow,
+body.has-lamp-auth.lamp-lit .lamp-rim-glow,
+body.has-lamp-auth.lamp-lit .lamp-shade-lit { opacity: 1; }
 body.has-lamp-auth.lamp-lit .lamp-shade { filter: brightness(1.12); }
-body.has-lamp-auth.lamp-lit .lamp-light-cone { opacity: 1; transform: translateX(-46%) scale(1); }
-body.has-lamp-auth.lamp-lit .lamp-orb-glow { opacity: 1; transform: translateX(-50%) scale(1); }
+body.has-lamp-auth.lamp-lit .lamp-light-cone { opacity: 1; transform: translateX(-44%) scale(1); }
+body.has-lamp-auth.lamp-lit .lamp-orb-glow { opacity: 1; transform: translateX(-44%) scale(1); }
 body.has-lamp-auth.lamp-lit .lamp-floor-pool { opacity: 1; }
 body.has-lamp-auth.lamp-lit .lamp-ambient { opacity: 1; }
 
 .lamp-hint {
-  position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%);
   z-index: 75; pointer-events: auto;
   display: inline-flex; align-items: center; gap: 10px;
   padding: 12px 18px; border-radius: 999px;
-  background: rgba(10,14,22,.82); border: 1px solid rgba(148,163,184,.18);
+  background: rgba(10,14,22,.82); border: 1px solid rgba(148,163,184,.2);
   color: #dbe6f5; font-size: 12px; font-weight: 600; letter-spacing: .03em;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 14px 36px rgba(0,0,0,.36);
@@ -127,7 +139,7 @@ body.has-lamp-auth.lamp-lit .lamp-brand-strip { opacity: 1; transform: translate
 .auth-reveal-wrap {
   position: relative; grid-column: 2; z-index: 20; min-height: 100vh;
   display: flex; align-items: center; justify-content: center;
-  padding: 32px 24px;
+  padding: 32px 28px;
   transition: opacity .7s ease, filter .8s ease, transform .7s ease;
 }
 body.has-lamp-auth:not(.lamp-lit) .auth-reveal-wrap {
@@ -141,20 +153,43 @@ body.has-lamp-auth.lamp-lit .auth-reveal-wrap {
   opacity: 1; filter: none; transform: translateY(0); pointer-events: auto;
 }
 
+/* Stylish "New to AI CallHub?" divider */
+.auth-divider { display: flex; align-items: center; gap: 14px; margin: 28px 0; }
+.auth-divider .line {
+  height: 1px; flex: 1;
+  background: linear-gradient(90deg, transparent, rgba(94,234,212,.32), transparent);
+}
+.auth-divider-text {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 10px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase;
+  color: #94a3b8; white-space: nowrap;
+}
+.auth-divider-text .spark {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: #5eead4; box-shadow: 0 0 10px rgba(94,234,212,.85);
+}
+.auth-divider-text .brand-italic {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic; font-weight: 700; letter-spacing: .02em; text-transform: none;
+  font-size: 13px;
+  background: linear-gradient(120deg, #5eead4, #f0fdfa);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
 @media (max-width: 1100px) {
   body.has-lamp-auth { grid-template-columns: 1fr; }
   .lamp-scene-layer { grid-column: 1; min-height: 56vh; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.06); }
   .auth-reveal-wrap { grid-column: 1; min-height: auto; padding: 10px 20px 40px; }
   .lamp-pull { width: min(330px, 88%); height: 540px; top: 6px; }
-  .lamp-light-cone { top: 240px; width: 820px; height: 780px; }
-  .lamp-orb-glow { top: 200px; width: 560px; height: 560px; }
+  .lamp-light-cone { top: 220px; width: 820px; height: 780px; }
+  .lamp-orb-glow { top: 190px; width: 560px; height: 560px; }
   .lamp-floor-pool { width: 460px; }
   .lamp-hint { bottom: 24px; }
 }
 @media (max-width: 640px) {
   .lamp-scene-layer { min-height: 48vh; }
   .lamp-pull { width: min(270px, 88%); height: 440px; top: 4px; }
-  .lamp-light-cone { top: 190px; width: 600px; height: 600px; }
+  .lamp-light-cone { top: 180px; width: 600px; height: 600px; }
   .lamp-orb-glow { top: 150px; width: 420px; height: 420px; }
   .lamp-floor-pool { width: 320px; height: 110px; bottom: 10px; }
   .lamp-hint { bottom: 14px; font-size: 11px; padding: 10px 14px; }
