@@ -1,126 +1,46 @@
-// ==============================
-// Check Login
-// ==============================
-
-const token = localStorage.getItem("token");
-
-if (!token) {
-    window.location = "/login";
-}
-
-// ==============================
-// Get Call ID
-// ==============================
-
-const params = new URLSearchParams(window.location.search);
-const id = params.get("id");
-
-if (!id) {
-    toast("Invalid Call ID");
-    window.location = "/calls";
-}
-
-// ==============================
-// Load Call
-// ==============================
-
-async function loadCall() {
-
-    try {
-
-        const res = await fetch("/calls/" + id, {
-
-            headers: {
-                Authorization: "Bearer " + token
-            }
-
-        });
-
-        const data = await res.json();
-
-        if (!data.success) {
-
-            toast(data.message);
-            window.location = "/calls";
-            return;
-
-        }
-
-        document.getElementById("phoneNumber").value =
-            data.data.phoneNumber;
-
-        document.getElementById("status").value =
-            data.data.status;
-
-        document.getElementById("duration").value =
-            data.data.duration;
-
-    } catch (err) {
-
-        console.log(err);
-
-    }
-
-}
-
-loadCall();
-
-// ==============================
-// Update Call
-// ==============================
-
-document.getElementById("editCallForm").addEventListener("submit", async (e) => {
-
-    e.preventDefault();
-
-    const phoneNumber =
-        document.getElementById("phoneNumber").value.trim();
-
-    const status =
-        document.getElementById("status").value;
-
-    const duration =
-        document.getElementById("duration").value;
-
-    try {
-
-        const res = await fetch("/calls/" + id, {
-
-            method: "PUT",
-
-            headers: {
-
-                "Content-Type": "application/json",
-                Authorization: "Bearer " + token
-
-            },
-
-            body: JSON.stringify({
-
-                phoneNumber,
-                status,
-                duration
-
-            })
-
-        });
-
-        const data = await res.json();
-
-        toast(data.message);
-
-        if (data.success) {
-
-            window.location = "/calls";
-
-        }
-
-    } catch (err) {
-
-        console.log(err);
-
-        toast("Failed to update call.");
-
-    }
-
-});
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Edit Call Record — AI CallHub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/app-premium.css">
+</head>
+<body class="bg-[#070B17] text-white min-h-screen">
+<div class="app-aurora" aria-hidden="true"><div class="app-aurora__blob app-aurora__blob--1"></div><div class="app-aurora__blob app-aurora__blob--2"></div></div>
+<div class="flex flex-col lg:flex-row min-h-screen">
+<%- include("components/app-sidebar", { active: "calls" }) %>
+<div class="flex-1 min-w-0">
+<div class="max-w-3xl mx-auto px-5 py-10">
+  <div class="flex items-center justify-between gap-4 mb-8">
+    <div>
+      <h1 class="text-3xl font-bold">Edit Call Record</h1>
+      <p class="text-slate-400 mt-1">Update basic call details.</p>
+    </div>
+    <a href="/calls" class="px-4 py-2 rounded-xl border border-white/10 text-slate-300 hover:text-white">← Back</a>
+  </div>
+  <form id="editCallForm" class="glass rounded-3xl p-6 md:p-8 space-y-5 border border-white/10">
+    <div>
+      <label class="block mb-2 text-sm font-semibold text-slate-300" for="phoneNumber">Phone Number</label>
+      <input id="phoneNumber" type="text" class="w-full rounded-xl bg-white/[0.035] border border-white/10 px-4 py-3 text-white outline-none" />
+    </div>
+    <div>
+      <label class="block mb-2 text-sm font-semibold text-slate-300" for="status">Status</label>
+      <select id="status" class="w-full rounded-xl bg-[#111827] border border-white/10 px-4 py-3 text-white outline-none">
+        <option value="pending">Pending</option>
+        <option value="calling">Calling</option>
+        <option value="completed">Completed</option>
+        <option value="failed">Failed</option>
+      </select>
+    </div>
+    <button type="submit" class="bg-teal-600 hover:bg-teal-500 px-6 py-3 rounded-xl font-semibold">Save Changes</button>
+  </form>
+</div></div></div>
+<script src="/js/auth.js"></script>
+<script src="/js/toast.js"></script>
+<script src="/js/editCall.js"></script>
+<script src="/js/app-premium.js"></script>
+</body></html>

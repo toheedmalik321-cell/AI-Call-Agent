@@ -26,6 +26,11 @@ const callSchema = new mongoose.Schema(
         default: ""
     },
 
+    outcome: {
+        type: String,
+        default: ""
+    },
+
     customerName: {
         type: String,
         default: "Unknown Customer"

@@ -1,180 +1,122 @@
-// ==============================
-// Check Login
-// ==============================
-
-const token = localStorage.getItem("token");
+﻿const token = localStorage.getItem("token");
 
 if (!token) {
     window.location = "/login";
 }
 
-// ==============================
-// Load Calls
-// ==============================
-
-async function loadCalls() {
-
-    try {
-
-        const res = await fetch("/api/calls", {
-
-            headers: {
-
-                Authorization: "Bearer " + token
-
-            }
-
-        });
-
-        const data = await res.json();
-
-        const table = document.getElementById("callsTable");
-
-        table.innerHTML = "";
-
-        if (!data.success || data.data.length === 0) {
-
-            table.innerHTML = `
-            <tr>
-                <td colspan="5" class="text-center p-8 text-gray-400">
-                    No Calls Found
-                </td>
-            </tr>
-            `;
-
-            updateStats([]);
-
-            return;
-
-        }
-
-        updateStats(data.data);
-
-        data.data.forEach(call => {
-
-            table.innerHTML += `
-
-            <tr class="border-t border-white/10">
-
-                <td class="p-4">
-                    ${escapeHtml(call.customerName || "Unknown Customer")}
-                </td>
-
-                <td class="p-4">
-                    ${escapeHtml(call.phoneNumber)}
-                </td>
-
-                <td class="p-4">
-                    <span class="bg-teal-600 px-3 py-1 rounded-full">
-                        ${escapeHtml(call.status)}
-                    </span>
-                </td>
-
-                <td class="p-4">
-                    ${escapeHtml(call.duration ?? 0)} sec
-                </td>
-
-                <td class="p-4 flex gap-2">
-
-                    <a
-                    href="/call-details?id=${call._id}"
-                    class="bg-green-600 hover:bg-green-700 px-3 py-2 rounded">
-
-                    View
-
-                    </a>
-
-                    <button
-                    onclick="deleteCall('${call._id}')"
-                    class="bg-red-600 hover:bg-red-700 px-3 py-2 rounded">
-
-                    Delete
-
-                    </button>
-
-                </td>
-
-            </tr>
-
-            `;
-
-        });
-
-    }
-
-    catch(err){
-
-        console.log(err);
-
-    }
-
+function badge(status) {
+    const map = {
+        completed: "bg-green-500/15 text-green-300 border-green-500/20",
+        calling: "bg-yellow-500/15 text-yellow-300 border-yellow-500/20",
+        failed: "bg-red-500/15 text-red-300 border-red-500/20",
+        pending: "bg-slate-500/15 text-slate-300 border-slate-500/20"
+    };
+    return `<span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold border ${map[status] || map.pending}">${escapeHtml(status || "pending")}</span>`;
 }
 
-// ==============================
-// Update Stats
-// ==============================
+function providerLabel(call) {
+    if (call.provider === "telnyx") return "Real Telnyx";
+    if (call.provider === "asterisk") return "Asterisk";
+    return "Manual/Test";
+}
+
+async function loadCalls() {
+    try {
+        const res = await fetch("/api/calls", {
+            headers: { Authorization: "Bearer " + token }
+        });
+        const data = await res.json();
+        const table = document.getElementById("callsTable");
+        table.innerHTML = "";
+
+        const calls = (data && data.success && Array.isArray(data.data)) ? data.data : [];
+        const q = (document.getElementById("callSearch")?.value || "").toLowerCase().trim();
+        const statusFilter = document.getElementById("statusFilter")?.value || "all";
+        const filtered = calls.filter(c => {
+            const hay = `${c.customerName || ""} ${c.phoneNumber || ""} ${c.customerMessage || ""} ${c.outcome || ""} ${c.agent?.companyName || ""} ${c.agentRole || c.agent?.role || ""}`.toLowerCase();
+            const okQ = !q || hay.includes(q);
+            const okS = statusFilter === "all" || c.status === statusFilter;
+            return okQ && okS;
+        });
+
+        updateStats(calls);
+
+        if (filtered.length === 0) {
+            table.innerHTML = `
+            <tr>
+                <td colspan="7" class="px-6 py-14 text-center">
+                    <div class="max-w-md mx-auto">
+                        <div class="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-2xl mb-4 mx-auto">📞</div>
+                        <p class="text-slate-200 font-semibold">No call records found</p>
+                        <p class="text-slate-500 text-sm mt-2">Real Telnyx calls Dashboard se banti hain. Manual/test record ke liye "Add Call Record" use karein.</p>
+                    </div>
+                </td>
+            </tr>`;
+            return;
+        }
+
+        filtered.forEach(call => {
+            const role = call.agentRole || call.agent?.role || "-";
+            const voice = call.agentVoice || call.agent?.voice || "-";
+            const outcome = call.outcome || (call.callSummary ? String(call.callSummary).slice(0, 60) : "-");
+            table.innerHTML += `
+            <tr class="hover:bg-white/[0.02] transition">
+                <td class="px-5 py-4">
+                    <div class="font-medium text-white">${escapeHtml(call.customerName || "Unknown Customer")}</div>
+                    <div class="text-xs text-slate-500 mt-1">${escapeHtml(providerLabel(call))}</div>
+                </td>
+                <td class="px-5 py-4 text-slate-300">${escapeHtml(call.phoneNumber || "-")}</td>
+                <td class="px-5 py-4">
+                    <div class="text-slate-200 capitalize">${escapeHtml(role)}</div>
+                    <div class="text-xs text-slate-500 mt-1">${escapeHtml(voice)}</div>
+                </td>
+                <td class="px-5 py-4">${badge(call.status)}</td>
+                <td class="px-5 py-4 text-slate-300">${escapeHtml(call.duration ?? 0)} sec</td>
+                <td class="px-5 py-4 text-slate-400 max-w-[260px]"><div class="truncate" title="${escapeHtml(outcome)}">${escapeHtml(outcome)}</div></td>
+                <td class="px-5 py-4">
+                    <div class="flex gap-2">
+                        <a href="/call-details?id=${call._id}" class="bg-teal-600/90 hover:bg-teal-500 px-3 py-2 rounded-lg text-sm font-medium">View</a>
+                        <button onclick="deleteCall('${call._id}')" class="bg-red-600/80 hover:bg-red-600 px-3 py-2 rounded-lg text-sm font-medium">Delete</button>
+                    </div>
+                </td>
+            </tr>`;
+        });
+    } catch (err) {
+        console.error(err);
+    }
+}
 
 function updateStats(calls) {
-
     const total = document.getElementById("totalCallCount");
     const completed = document.getElementById("completedCount");
     const calling = document.getElementById("callingCount");
     const failed = document.getElementById("failedCount");
     const pending = document.getElementById("pendingCount");
-
     if (!total) return;
-
     total.textContent = calls.length;
     completed.textContent = calls.filter(c => c.status === "completed").length;
     calling.textContent = calls.filter(c => c.status === "calling").length;
     failed.textContent = calls.filter(c => c.status === "failed").length;
     if (pending) pending.textContent = calls.filter(c => c.status === "pending").length;
-
 }
 
-// ==============================
-// Delete Call
-// ==============================
-
-async function deleteCall(id){
-
-    if(!(await confirmDialog("Delete this call? This cannot be undone."))) return;
-
-    try{
-
-        const res = await fetch("/api/calls/" + id,{
-
-            method:"DELETE",
-
-            headers:{
-
-                Authorization:"Bearer "+token
-
-            }
-
+async function deleteCall(id) {
+    if (!(await confirmDialog("Delete this call? This cannot be undone."))) return;
+    try {
+        const res = await fetch("/api/calls/" + id, {
+            method: "DELETE",
+            headers: { Authorization: "Bearer " + token }
         });
-
         const data = await res.json();
-
-        toast(data.message);
-
+        toast(data.message || "Deleted");
         loadCalls();
-
+    } catch (err) {
+        console.error(err);
+        toast("Failed to delete call.", "error");
     }
-
-    catch(err){
-
-        console.log(err);
-
-    }
-
 }
 
-// ==============================
+document.getElementById("callSearch")?.addEventListener("input", () => loadCalls());
+document.getElementById("statusFilter")?.addEventListener("change", () => loadCalls());
 loadCalls();
-
-// ==============================
-// Auto refresh stats & table (real-time)
-// ==============================
-
 setInterval(loadCalls, 15000);

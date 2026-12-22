@@ -1,7 +1,8 @@
 
+const mongoose = require("mongoose");
 const Call = require("../models/call");
 const Agent = require("../models/agent");
-const { generateAIResponse } = require("../services/aiService");
+const { generateAIResponse, normalizeRole } = require("../services/aiService");
 
 // ===================================
 // Create AI Call
@@ -14,7 +15,10 @@ const createCall = async (req, res) => {
         const {
             customerName,
             phoneNumber,
-            customerMessage
+            customerMessage,
+            agentId,
+            outcome,
+            status
         } = req.body;
 
         if (!customerMessage || !customerMessage.toString().trim()) {
@@ -31,33 +35,35 @@ const createCall = async (req, res) => {
             });
         }
 
-        // Active Agent
-        const agent = await Agent.findOne({
-            user: req.user.id,
-            isActive: true
-        });
+        // Manual records can pin an agent; otherwise use the active agent.
+        let agent = null;
+        if (agentId && mongoose.Types.ObjectId.isValid(agentId)) {
+            agent = await Agent.findOne({ _id: agentId, user: req.user.id });
+        }
+        if (!agent) {
+            agent = await Agent.findOne({ user: req.user.id, isActive: true });
+        }
 
         if (!agent) {
-
             return res.status(404).json({
                 success: false,
-                message: "No Active Agent Found"
+                message: "No agent found. Create/activate an agent first."
             });
-
         }
 
         // Call Start Time
         const startTime = new Date();
 
-        // AI Reply
+        // AI Reply (uses selected agent's role + active knowledge base)
         const aiReply = await generateAIResponse(
-    customerMessage,
-    agent.role,
-    req.user.id,
-    null,
-    "",
-    "call"
-);
+            customerMessage,
+            agent.role,
+            req.user.id,
+            null,
+            "",
+            "call",
+            agent._id.toString()
+        );
 
         // Call End Time
         const endTime = new Date();
@@ -84,34 +90,28 @@ ${aiReply}
                 ? customerMessage.substring(0, 150) + "..."
                 : customerMessage;
 
+        const safeStatus = ["pending", "calling", "completed", "failed"].includes(status)
+            ? status
+            : "completed";
+
         // Save
-       const call = await Call.create({
-
-    user: req.user.id,
-
-    agent: agent._id,
-
-    customerName,
-
-    phoneNumber,
-
-    customerMessage,
-
-    aiReply,
-
-    transcript,
-
-    callSummary,
-
-    status: "completed",
-
-    duration,
-
-    startedAt: startTime,
-
-    endedAt: endTime
-
-});
+        const call = await Call.create({
+            user: req.user.id,
+            agent: agent._id,
+            agentRole: normalizeRole(agent.role),
+            agentVoice: agent.voice || "",
+            customerName: (customerName || "Unknown Customer").toString().trim(),
+            phoneNumber: phoneNumber.toString().trim(),
+            customerMessage,
+            aiReply,
+            transcript,
+            callSummary,
+            outcome: (outcome || "").toString().trim().slice(0, 200),
+            status: safeStatus,
+            duration,
+            startedAt: startTime,
+            endedAt: endTime
+        });
 
 res.status(201).json({
 
@@ -198,7 +198,7 @@ const getCallById = async (req, res) => {
 
         })
 
-        .populate("agent", "companyName role");
+        .populate("agent", "companyName role voice");
 
         if (!call) {
 
@@ -253,6 +253,7 @@ const updateCall = async (req, res) => {
             "aiReply",
             "transcript",
             "callSummary",
+            "outcome",
             "status",
             "duration"
         ];

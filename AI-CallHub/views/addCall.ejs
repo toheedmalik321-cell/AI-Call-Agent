@@ -1,64 +1,18 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Save a customer call record in your AI CallHub call log.">
+    <meta name="description" content="Save and test a call record with your AI agent in AI CallHub.">
     <meta name="theme-color" content="#04070c">
     <link rel="canonical" href="https://ai-call-agent-qlee.onrender.com/addCall">
     <meta name="robots" content="noindex, nofollow">
-    
-    <meta property="og:title" content="Add Call Record — AI CallHub">
-    <meta property="og:description" content="Save a customer call record in your AI CallHub call log.">
-    <meta property="og:type" content="website">
     <title>Add Call Record — AI CallHub</title>
-
-   <link rel="stylesheet" href="/css/main.css">
-   <link rel="stylesheet" href="/css/addCall-polish.css">
-   <link rel="stylesheet" href="/css/app-premium.css">
-
-<style>
-    .call-form-card {
-        background: rgba(15, 23, 42, 0.72);
-        backdrop-filter: blur(22px);
-        -webkit-backdrop-filter: blur(22px);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        box-shadow:
-            0 25px 70px rgba(0, 0, 0, 0.28),
-            inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    }
-
-    .call-input {
-        transition:
-            border-color 0.25s ease,
-            background 0.25s ease,
-            box-shadow 0.25s ease;
-    }
-
-    .call-input:focus {
-        background: rgba(255, 255, 255, 0.055);
-        border-color: rgba(20, 184, 166, 0.8);
-        box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.10);
-    }
-
-    .create-call-btn {
-        transition:
-            transform 0.25s ease,
-            box-shadow 0.25s ease,
-            filter 0.25s ease;
-    }
-
-    .create-call-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 16px 35px rgba(13, 148, 136, 0.30);
-        filter: brightness(1.08);
-    }
-
-    .create-call-btn:active {
-        transform: scale(0.98);
-    }
-</style>
-
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/app-premium.css">
+</head>
+<body class="bg-[#070B17] text-white min-h-screen">
 <div class="app-aurora" aria-hidden="true">
     <div class="app-aurora__blob app-aurora__blob--1"></div>
     <div class="app-aurora__blob app-aurora__blob--2"></div>
@@ -69,216 +23,103 @@
 </svg>
 
 <div class="flex flex-col lg:flex-row min-h-screen">
-
 <%- include("components/app-sidebar", { active: "calls" }) %>
-
 <div class="flex-1 min-w-0">
+<div class="max-w-6xl mx-auto px-4 md:px-6 py-8 md:py-10">
 
-<div class="max-w-3xl mx-auto px-5 py-10">
-
-
-<!-- Header -->
-
-<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-5 mb-8">
-
-    <div>
-        
-        <div class="flex items-center gap-3">
-        
-            <div class="w-12 h-12 rounded-2xl
-                        bg-teal-500/10
-                        border border-teal-500/20
-                        flex items-center justify-center
-                        text-2xl">
-                📝
-            </div>
-        
-            <div>
-        
-                <h1 class="text-3xl md:text-4xl font-bold tracking-tight">
-                    Add Call Record
-                </h1>
-        
-                <p class="text-slate-400 mt-1">
-                    Save a customer call note in your call log.
-                </p>
-        
-            </div>
-        
+    <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-8">
+        <div>
+            <p class="text-xs font-semibold tracking-[0.2em] text-teal-300 uppercase mb-2">Call Management</p>
+            <h1 class="text-3xl md:text-4xl font-bold tracking-tight">Add Call Record / Test AI Reply</h1>
+            <p class="text-slate-400 mt-2 max-w-3xl">Ye real phone call nahi chalata. Yahan aap customer scenario save karte ho, aur AI aapke selected agent + uploaded knowledge base ke mutabiq reply generate karta hai. Real Telnyx call ke liye Dashboard use karein.</p>
         </div>
-        
+        <div class="flex gap-3">
+            <a href="/dashboard" class="px-4 py-3 rounded-xl border border-teal-500/30 bg-teal-500/10 text-teal-200 hover:bg-teal-500/15 transition">Open Real Call Dashboard</a>
+            <a href="/calls" class="px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-slate-200 hover:text-white transition">← Back to Calls</a>
+        </div>
     </div>
 
-    <a
-        href="/calls"
-        class="px-5 py-3 rounded-xl
-               bg-[#0b1220]
-               border border-white/10
-               text-slate-300
-               hover:text-white
-               hover:border-teal-500/40
-               transition">
+    <div class="grid grid-cols-1 xl:grid-cols-[1.2fr_0.8fr] gap-6 items-start">
+        <form id="callForm" autocomplete="off" class="glass rounded-3xl p-6 md:p-8 border border-white/10 shadow-xl shadow-black/10 space-y-6">
+            <div class="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4">
+                <p class="font-semibold text-amber-100">Important</p>
+                <p class="text-sm text-amber-100/80 mt-1">"Save Call Record" = CRM/test record. Is se mobile par call nahi jati. Real call sirf <span class="font-semibold">Dashboard → Start AI Voice Call</span> se hoti hai.</p>
+            </div>
 
-        ← Back to Calls
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                    <label for="customerName" class="block mb-2 text-sm font-semibold text-slate-200">Customer Name <span class="text-slate-500 font-normal">(optional)</span></label>
+                    <input id="customerName" type="text" placeholder="e.g. Ali Khan" class="w-full rounded-xl bg-white/[0.035] border border-white/10 px-4 py-3.5 text-white placeholder:text-slate-500 outline-none focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/10">
+                </div>
+                <div>
+                    <label for="phoneNumber" class="block mb-2 text-sm font-semibold text-slate-200">Phone Number <span class="text-red-300">*</span></label>
+                    <input id="phoneNumber" type="tel" inputmode="tel" placeholder="+92 300 1234567" class="w-full rounded-xl bg-white/[0.035] border border-white/10 px-4 py-3.5 text-white placeholder:text-slate-500 outline-none focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/10" required>
+                    <p class="text-xs text-slate-500 mt-2">Customer ka number jis se baat hui / karni hai (record ke liye).</p>
+                </div>
+            </div>
 
-    </a>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                    <label for="agentId" class="block mb-2 text-sm font-semibold text-slate-200">Agent / Category</label>
+                    <select id="agentId" class="w-full rounded-xl bg-[#111827] border border-white/10 px-4 py-3.5 text-white outline-none focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/10">
+                        <option value="">Use active agent (recommended)</option>
+                    </select>
+                    <p id="agentHint" class="text-xs text-slate-500 mt-2">Loading agents...</p>
+                </div>
+                <div>
+                    <label for="status" class="block mb-2 text-sm font-semibold text-slate-200">Record Status</label>
+                    <select id="status" class="w-full rounded-xl bg-[#111827] border border-white/10 px-4 py-3.5 text-white outline-none focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/10">
+                        <option value="completed" selected>Completed (test/save)</option>
+                        <option value="pending">Pending follow-up</option>
+                        <option value="calling">Calling</option>
+                        <option value="failed">Failed</option>
+                    </select>
+                </div>
+            </div>
 
+            <div>
+                <label for="customerMessage" class="block mb-2 text-sm font-semibold text-slate-200">Customer Message / Call Scenario <span class="text-red-300">*</span></label>
+                <textarea id="customerMessage" rows="7" placeholder="Example: Customer asked laptop price, budget 150000 PKR, wants delivery in Lahore." class="w-full rounded-xl bg-white/[0.035] border border-white/10 px-4 py-3.5 text-white placeholder:text-slate-500 outline-none resize-y min-h-[140px] focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/10" required></textarea>
+                <p class="text-xs text-slate-500 mt-2">Yahi text AI ko bheja jata hai. Agar PDF/knowledge base uploaded hai to AI usi me se jawab dega.</p>
+            </div>
+
+            <div>
+                <label for="outcome" class="block mb-2 text-sm font-semibold text-slate-200">Outcome / Next Step <span class="text-slate-500 font-normal">(optional)</span></label>
+                <input id="outcome" type="text" placeholder="e.g. Interested, send quote on WhatsApp / callback tomorrow" class="w-full rounded-xl bg-white/[0.035] border border-white/10 px-4 py-3.5 text-white placeholder:text-slate-500 outline-none focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/10">
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                <button id="submitBtn" type="submit" class="flex-1 bg-gradient-to-r from-teal-600 to-teal-500 hover:from-teal-500 hover:to-teal-400 py-3.5 rounded-xl font-semibold shadow-lg shadow-teal-500/20 transition disabled:opacity-60 disabled:cursor-not-allowed">Generate AI Reply & Save Record</button>
+                <a href="/calls" class="px-7 py-3.5 rounded-xl bg-[#111827] border border-white/10 text-slate-300 hover:text-white transition text-center">Cancel</a>
+            </div>
+        </form>
+
+        <div class="space-y-4">
+            <div class="glass rounded-3xl p-6 border border-white/10">
+                <h2 class="text-lg font-semibold mb-3">Is form ka matlab</h2>
+                <div class="space-y-3 text-sm text-slate-300">
+                    <div class="flex gap-3"><span class="text-teal-300">1.</span><p><span class="font-medium text-white">Agent/Category</span> select karo (Sales / Receptionist / Support). Wohi role AI reply me use hoga.</p></div>
+                    <div class="flex gap-3"><span class="text-teal-300">2.</span><p><span class="font-medium text-white">Customer message</span> likho. AI knowledge base (PDF/docs) dekh kar answer banayega.</p></div>
+                    <div class="flex gap-3"><span class="text-teal-300">3.</span><p><span class="font-medium text-white">Save</span> karne par record Calls list me aa jayega with transcript/summary.</p></div>
+                </div>
+            </div>
+            <div class="glass rounded-3xl p-6 border border-white/10">
+                <h2 class="text-lg font-semibold mb-3">Real call kahan se hogi?</h2>
+                <p class="text-sm text-slate-300">Real phone call ke liye <a href="/dashboard" class="text-teal-300 underline">Dashboard</a> par jao, number dalo, agent select karo, phir <span class="font-medium text-white">Start AI Voice Call</span> dabao. Ye page sirf call record/testing ke liye hai.</p>
+            </div>
+            <div class="glass rounded-3xl p-6 border border-white/10">
+                <h2 class="text-lg font-semibold mb-3">Agar response ghalat aaye</h2>
+                <p class="text-sm text-slate-300">Knowledge base me sahi PDF/text upload karo, agent instructions clear likho, aur correct agent category select karo. Agent edit page se role/voice badal sakte ho.</p>
+            </div>
+        </div>
+    </div>
 </div>
-
-
-<!-- Form Card -->
-    <form 
-    id="callForm" autocomplete="off" class="call-form-card rounded-3xl p-6 md:p-8 space-y-6">
-
-    <div class="rounded-2xl bg-amber-500/[0.08] border border-amber-500/20 p-4">
-        <p class="text-sm font-medium text-amber-100">This does not place a real phone call.</p>
-        <p class="text-xs text-amber-200/70 mt-1">
-            It only saves a record in Call Management. To place a real Telnyx call, use
-            <a href="/dashboard" class="underline hover:text-amber-50">Dashboard → Start AI Voice Call</a>.
-        </p>
-    </div>
-
-    <!-- Customer Name -->
-
-    <div>
-
-        <label
-            for="customerName"
-            class="block mb-2 text-sm font-semibold text-slate-300">
-
-            👤 Customer Name
-
-        </label>
-
-        <input
-            id="customerName"
-            type="text"
-            placeholder="Enter customer name"
-            class="call-input w-full rounded-xl
-                   bg-white/[0.035]
-                   border border-white/10
-                   px-4 py-3.5
-                   text-white
-                   placeholder:text-slate-600
-                   outline-none"
-        >
-
-    </div>
-
-
-    <!-- Phone -->
-
-    <div>
-
-        <label
-            for="phoneNumber"
-            class="block mb-2 text-sm font-semibold text-slate-300">
-
-            📱 Phone Number
-
-        </label>
-
-        <input
-            id="phoneNumber"
-            type="tel"
-            inputmode="tel"
-            placeholder="+92 300 1234567 or +1 415 555 2671"
-            class="call-input w-full rounded-xl
-                   bg-white/[0.035]
-                   border border-white/10
-                   px-4 py-3.5
-                   text-white
-                   placeholder:text-slate-600
-                   outline-none"
-        >
-
-    </div>
-
-
-    <!-- Customer Message -->
-    
-    <div>
-    
-        <label
-            for="customerMessage"
-            class="block mb-2 text-sm font-semibold text-slate-300">
-        
-            💬 Message / Note
-        
-        </label>
-        
-        <textarea
-            id="customerMessage"
-            rows="6"
-            placeholder="What was this call about? e.g. customer asked for laptop pricing."
-            class="call-input w-full rounded-xl
-                   bg-white/[0.035]
-                   border border-white/10
-                   px-4 py-3.5
-                   text-white
-                   placeholder:text-slate-600
-                   outline-none
-                   resize-none"
-        ></textarea>
-        <p class="text-xs text-slate-500 mt-2">This note is saved with the call record for your team.</p>
-    
-    </div>
-
-
-    <!-- Buttons -->
-
-    <div class="flex flex-col sm:flex-row gap-3 pt-2">
-
-        <button
-            type="submit"
-            class="create-call-btn flex-1
-                   bg-gradient-to-r
-                   from-teal-600 to-teal-500
-                   hover:from-teal-500 hover:to-teal-400
-                   py-3.5
-                   rounded-xl
-                   font-semibold
-                   shadow-lg shadow-teal-500/20
-                   flex items-center justify-center gap-2">
-        
-            <span>💾</span>
-            <span>Save Call Record</span>
-        
-        </button>
-
-        <a
-            href="/calls"
-            class="flex items-center justify-center
-                   px-7 py-3.5
-                   rounded-xl
-                   bg-[#111827]
-                   border border-white/10
-                   text-slate-300
-                   hover:text-white
-                   hover:border-red-500/40
-                   transition">
-
-            Cancel
-
-        </a>
-
-    </div>
-
-</form>
-
-
 </div>
-
-
-</div>
-
 </div>
 
 <script src="/js/auth.js"></script>
-
 <script src="/js/toast.js"></script>
 <script src="/js/addCall.js"></script>
 <script src="/js/app-premium.js"></script>
-
 </body>
 </html>

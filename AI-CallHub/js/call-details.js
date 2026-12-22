@@ -91,6 +91,9 @@ async function loadCall() {
         document.getElementById("summary").innerText =
             call.callSummary || "No Summary";
 
+        const outcomeEl = document.getElementById("outcome");
+        if (outcomeEl) outcomeEl.innerText = call.outcome || "No outcome saved";
+
         document.getElementById("transcript").innerText =
             call.transcript || "No Transcript";
 
