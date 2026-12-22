@@ -68,10 +68,13 @@ const attachWebSocket = (server) => {
         let lastVoiceAt = 0;
         let silenceStartedAt = 0;
         let processing = false;
+        let pendingFlush = false;
         let ended = false;
         let mediaFrames = 0;
         let codec = ""; // resolved from start.media_format or first frame
         let turnStartedAt = 0;
+        let noiseFloor = 320; // adaptive line-noise baseline
+        let voiceFrames = 0;
         let debug = [];
         const startedAt = Date.now();
 
@@ -158,11 +161,22 @@ const attachWebSocket = (server) => {
         };
 
         const flushTurn = async (reason) => {
-            if (processing || ended || controller.isEnded(ctx)) return;
-            if (!ctx || chunks.length < 4) {
-                dbg("skip flush " + reason + " chunks=" + chunks.length + " ctx=" + !!ctx);
+            if (ended || controller.isEnded(ctx)) {
+                chunks = [];
+                return;
+            }
+            // Do NOT drop customer audio arriving while Gemini/AI is still
+            // working on the previous turn. Keep buffering and flush it right
+            // after the current turn finishes so the conversation never stalls.
+            if (processing) {
+                pendingFlush = true;
+                return;
+            }
+            if (!ctx || chunks.length < 4 || voiceFrames < 4) {
+                dbg("skip flush " + reason + " chunks=" + chunks.length + " voiced=" + voiceFrames + " ctx=" + !!ctx);
                 chunks = [];
                 silenceStartedAt = 0;
+                voiceFrames = 0;
                 return;
             }
 
@@ -175,7 +189,9 @@ const attachWebSocket = (server) => {
             chunks = [];
             silenceStartedAt = 0;
             turnStartedAt = 0;
+            voiceFrames = 0;
             processing = true;
+            pendingFlush = false;
 
             try {
                 dbg("turn " + reason + " chunks=" + pcm.length + " frames=" + mediaFrames);
@@ -194,6 +210,10 @@ const attachWebSocket = (server) => {
             } finally {
                 processing = false;
                 await persistDebug();
+                if (pendingFlush && !ended && !controller.isEnded(ctx) &&
+                    chunks.length >= 4 && voiceFrames >= 4) {
+                    await flushTurn("queued");
+                }
             }
         };
 
@@ -306,19 +326,27 @@ const attachWebSocket = (server) => {
                     const seq = Number(mediaObj.sequence_number != null ? mediaObj.sequence_number : (event.sequence_number != null ? event.sequence_number : 0)) || 0;
                     const ts = Number(mediaObj.timestamp != null ? mediaObj.timestamp : (event.timestamp != null ? event.timestamp : 0)) || 0;
 
-                    // Energy-based turn detection on decoded 16-bit PCM. Only
-                    // buffer once speech starts; idle/silent frames must not
-                    // pile up into a 20-second "turn".
+                    // Adaptive energy gate on decoded 16-bit PCM. Line hiss and
+                    // background noise raise the floor, so noise never becomes a
+                    // fake customer turn while real speech still passes easily.
                     const level = rms16(buf);
                     const now = Date.now();
-                    if (level > 250) {
-                        if (!lastVoiceAt) turnStartedAt = now;
+                    if (level < 600) {
+                        noiseFloor = Math.min(500, Math.max(120, Math.min(noiseFloor, level) * 0.995 + level * 0.005));
+                    }
+                    const voiceThreshold = Math.max(420, noiseFloor * 2.4);
+                    if (level > voiceThreshold) {
+                        if (!lastVoiceAt) {
+                            turnStartedAt = now;
+                            voiceFrames = 0;
+                        }
                         lastVoiceAt = now;
                         silenceStartedAt = 0;
-                        chunks.push({ seq, ts, buf });
+                        voiceFrames++;
+                        if (chunks.length < 450) chunks.push({ seq, ts, buf });
                     } else if (lastVoiceAt) {
                         if (!silenceStartedAt) silenceStartedAt = now;
-                        chunks.push({ seq, ts, buf }); // keep trailing silence
+                        if (chunks.length < 450) chunks.push({ seq, ts, buf }); // trailing silence
                     }
 
                     // Short, time-based cap. The old byte cap was ~24s for 8-bit
@@ -328,8 +356,9 @@ const attachWebSocket = (server) => {
                         return;
                     }
 
+                    // 700ms lets the customer pause mid-sentence without being cut.
                     const silenceMs = silenceStartedAt ? (now - silenceStartedAt) : 0;
-                    if (chunks.length >= 3 && lastVoiceAt && silenceMs > 500) {
+                    if (chunks.length >= 4 && voiceFrames >= 4 && lastVoiceAt && silenceMs > 700) {
                         await flushTurn("silence");
                     }
                 }

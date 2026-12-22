@@ -347,7 +347,7 @@ summary:focus-visible {
 
 /* ==================== TOUCH DISABLE ==================== */
 
-@media (hover: none) {
+@media (hover: none) and (pointer: coarse) {
   body > .app-cursor-glow { display: none; }
   body .glass::after,
   body .glass-card::after { display: none; }

@@ -6,7 +6,9 @@
   'use strict';
 
   var prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var isTouch = window.matchMedia('(hover: none)').matches || 'ontouchstart' in window;
+  // Only disable the cursor shade on genuinely touch-only devices. Many laptops
+  // report ontouchstart even when a mouse is the primary pointer.
+  var isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
   // Page-load entrance stagger
   setTimeout(function () {

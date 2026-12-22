@@ -408,8 +408,14 @@ const onAnswered = async (evt) => {
 
         // Speak the greeting, then open the media stream for STT. `voice` is
         // the agent's saved choice mapped to a valid Telnyx provider voice.
-        await telnyx.sendSpeak(evt.callControlId, greeting, voice);
         markSpeaking(activeCalls.get(streamId), greeting);
+        try {
+            await telnyx.sendSpeak(evt.callControlId, greeting, voice);
+        } catch (speakErr) {
+            const streamCtx = activeCalls.get(streamId);
+            if (streamCtx) streamCtx.speakingUntil = 0;
+            throw speakErr;
+        }
         await telnyx.sendMediaStreamStart(evt.callControlId, streamId, wsUrl(streamId));
 
     } catch (err) {
@@ -551,7 +557,12 @@ const processTurn = async (text, ctx) => {
             finalizeCallInsights(callId, updatedTranscript, ctx.companyName, role);
 
             markSpeaking(ctx, goodbye);
-            await telnyx.sendSpeak(callControlId, goodbye, voice);
+            try {
+                await telnyx.sendSpeak(callControlId, goodbye, voice);
+            } catch (speakErr) {
+                ctx.speakingUntil = 0;
+                console.error("Telnyx goodbye speak error:", speakErr.message);
+            }
             setTimeout(() => telnyx.sendHangup(callControlId).catch(() => {}), goodbye.length * 80 + 1500);
 
             // ctx is stored by generated stream id; remove by value, not by a
@@ -578,7 +589,12 @@ const processTurn = async (text, ctx) => {
             });
 
             markSpeaking(ctx, aiReply);
-            await telnyx.sendSpeak(callControlId, aiReply, voice);
+            try {
+                await telnyx.sendSpeak(callControlId, aiReply, voice);
+            } catch (speakErr) {
+                ctx.speakingUntil = 0;
+                throw speakErr;
+            }
         }
 
     } catch (err) {
