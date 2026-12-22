@@ -56,7 +56,25 @@ async function loadCall() {
             call.agent?.companyName || "-";
 
         document.getElementById("agentRole").innerText =
-            call.agent?.role || "-";
+            call.agentRole || call.agent?.role || "-";
+
+        // Show the voice actually used on the call, not just the agent's
+        // current setting. Labels keep the page readable.
+        const voiceLabels = {
+            "Telnyx.NaturalHD.astra": "Natural Female (default)",
+            "AWS.Polly.Joanna-Neural": "Natural Female",
+            "AWS.Polly.Matthew-Neural": "Male Voice",
+            alice: "Natural Female",
+            woman: "Female Voice",
+            female: "Female Voice",
+            man: "Male Voice",
+            male: "Male Voice"
+        };
+        document.getElementById("agentVoice").innerText =
+            voiceLabels[call.agentVoice] ||
+            call.agentVoice ||
+            call.agent?.voice ||
+            "-";
 
         document.getElementById("status").innerText =
             call.status || "-";

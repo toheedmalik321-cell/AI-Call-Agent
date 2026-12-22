@@ -432,6 +432,49 @@ if (data.data.recentKnowledge.length === 0) {
 });
 
 // ===============================
+// Agents available for a real call
+// ===============================
+
+async function loadCallAgents() {
+
+    const select = document.getElementById("callAgent");
+    if (!select) return;
+
+    try {
+
+        const res = await fetch("/agent", {
+            headers: { Authorization: "Bearer " + token }
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!data.success || !Array.isArray(data.data)) return;
+
+        // Only active agents can answer a real call. Label each option with
+        // its role + voice so the category being tested is visible.
+        data.data.filter(agent => agent.isActive).forEach(agent => {
+
+            const option = document.createElement("option");
+            option.value = agent._id;
+            const role = agent.role || "receptionist";
+            const voice = agent.voice === "man" || agent.voice === "male"
+                ? "Male"
+                : "Female";
+            option.textContent = `${agent.companyName || "AI Agent"} · ${role} · ${voice}`;
+            select.appendChild(option);
+
+        });
+
+    } catch (err) {
+
+        console.error("Unable to load call agents:", err);
+
+    }
+
+}
+
+loadCallAgents();
+
+// ===============================
 // Start AI Call
 // ===============================
 
@@ -479,7 +522,10 @@ if (startCallBtn) {
                     Authorization: "Bearer " + token
                 },
 
-                body: JSON.stringify(to ? { to } : {})
+                body: JSON.stringify({
+                    ...(to ? { to } : {}),
+                    agentId: (document.getElementById("callAgent") || {}).value || ""
+                })
 
             });
 

@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const Agent = require("../models/agent");
 const Call = require("../models/call");
-const { generateAIResponse, generateCallSummary } = require("../services/aiService");
+const { generateAIResponse, generateCallSummary, normalizeRole } = require("../services/aiService");
 const telnyx = require("../services/telnyxService");
 
 // ==========================================
@@ -77,6 +77,34 @@ const startCall = async (req, res) => {
         if (!rawTo) to = process.env.MY_PHONE_NUMBER || "";
         const from = process.env.TELNYX_PHONE_NUMBER;
 
+        // Pin the agent chosen at dial time so the answer webhook uses the
+        // same role/voice even if the user has several agents. A stale or
+        // foreign id must never silently fall back to a different persona.
+        const requestedAgentId = (req.body && req.body.agentId) || "";
+        if (requestedAgentId && !mongoose.Types.ObjectId.isValid(requestedAgentId)) {
+            return res.status(400).json({ success: false, message: "Invalid agent selected" });
+        }
+
+        let agentId = "";
+        try {
+            const query = { user: req.user.id, isActive: true };
+            if (requestedAgentId) query._id = requestedAgentId;
+            const agent = await Agent.findOne(query).select("_id").lean();
+
+            if (requestedAgentId && !agent) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Selected agent is not active or does not belong to your account"
+                });
+            }
+            if (agent) agentId = agent._id.toString();
+        } catch (_) {
+            if (requestedAgentId) {
+                return res.status(500).json({ success: false, message: "Unable to verify selected agent" });
+            }
+            agentId = "";
+        }
+
         if (!to) {
             return res.status(400).json({ success: false, message: "Destination number missing" });
         }
@@ -92,7 +120,8 @@ const startCall = async (req, res) => {
             to,
             from,
             userId: req.user.id,
-            callId: ""
+            callId: "",
+            agentId
         });
 
         console.log("Telnyx call created:", result.call_control_id);
@@ -147,13 +176,23 @@ const onAnswered = async (evt) => {
             evt.customHeaders["X-User-Id"] ||
             evt.customHeaders["X-UserId"] ||
             "";
+        const requestedAgentId =
+            (evt.clientState && evt.clientState.agentId) || "";
 
         // Locate the active agent for this user (or the first active agent).
         // A malformed client_state must never abort the call: an invalid
         // ObjectId would otherwise throw a CastError and kill onAnswered.
         let agent = null;
         if (userId && mongoose.Types.ObjectId.isValid(userId)) {
-            agent = await Agent.findOne({ user: userId, isActive: true }).catch(() => null);
+            const query = { user: userId, isActive: true };
+            if (mongoose.Types.ObjectId.isValid(requestedAgentId)) {
+                query._id = requestedAgentId;
+            }
+            agent = await Agent.findOne(query).catch(() => null);
+            // Stale/deleted pinned agent: fall back to the user's active agent.
+            if (!agent) {
+                agent = await Agent.findOne({ user: userId, isActive: true }).catch(() => null);
+            }
         }
         if (!agent) {
             agent = await Agent.findOne({ isActive: true });
@@ -165,6 +204,12 @@ const onAnswered = async (evt) => {
             return;
         }
 
+        const role = normalizeRole(agent.role);
+        const voice = telnyx.resolveVoice(agent.voice);
+        const agentId = agent._id.toString();
+
+        console.log("Telnyx agent selected:", { agentId, role, voice });
+
         const call = await Call.create({
             user: agent.user,
             agent: agent._id,
@@ -174,12 +219,21 @@ const onAnswered = async (evt) => {
             provider: "telnyx",
             telnyxCallControlId: evt.callControlId,
             telnyxCallSessionId: evt.callSessionId,
+            agentRole: role,
+            agentVoice: voice,
             status: "calling",
             startedAt: new Date()
         });
 
-        const role = agent.role || "receptionist";
-        const greeting = await generateAIResponse(START_PROMPT, role, agent.user.toString(), null, "", "call");
+        const greeting = await generateAIResponse(
+            START_PROMPT,
+            role,
+            agent.user.toString(),
+            null,
+            "",
+            "call",
+            agentId
+        );
 
         console.log("Telnyx greeting:", greeting);
 
@@ -191,16 +245,17 @@ const onAnswered = async (evt) => {
 
         activeCalls.set(streamId, {
             userId: agent.user.toString(),
+            agentId,
             callId: call._id.toString(),
             callControlId: evt.callControlId,
             role,
             companyName: agent.companyName,
-            voice: "female"
+            voice
         });
 
-        // Speak the greeting, then open the media stream for STT. Speak uses a
-        // valid Telnyx TTS voice id (see services/telnyxService.sendSpeak).
-        await telnyx.sendSpeak(evt.callControlId, greeting);
+        // Speak the greeting, then open the media stream for STT. `voice` is
+        // the agent's saved choice mapped to a valid Telnyx provider voice.
+        await telnyx.sendSpeak(evt.callControlId, greeting, voice);
         markSpeaking(activeCalls.get(streamId), greeting);
         await telnyx.sendMediaStreamStart(evt.callControlId, streamId, wsUrl(streamId));
 
@@ -245,7 +300,7 @@ const onHangup = async (evt) => {
 const processTurn = async (text, ctx) => {
     try {
         if (isEnded(ctx)) return;
-        const { callId, callControlId, userId, role } = ctx;
+        const { callId, callControlId, userId, role, voice, agentId } = ctx;
 
         // End-of-call detection
         const lower = (text || "").toLowerCase();
@@ -259,7 +314,9 @@ const processTurn = async (text, ctx) => {
         if (shouldEnd) {
             ctx.ended = true;
             const aiStartedAt = Date.now();
-            const goodbye = await generateAIResponse(text, role, userId, null, previousTranscript, "call");
+            const goodbye = await generateAIResponse(
+                text, role, userId, null, previousTranscript, "call", agentId
+            );
             console.log("Telnyx AI timing (goodbye):", { callId, aiMs: Date.now() - aiStartedAt });
 
             const updatedTranscript = previousTranscript + `\n\nCustomer:\n${text}\n\nAI:\n${goodbye}\n\n`;
@@ -279,7 +336,7 @@ const processTurn = async (text, ctx) => {
                 .catch((e) => console.error("Telnyx summary error:", e.message));
 
             markSpeaking(ctx, goodbye);
-            await telnyx.sendSpeak(callControlId, goodbye);
+            await telnyx.sendSpeak(callControlId, goodbye, voice);
             setTimeout(() => telnyx.sendHangup(callControlId).catch(() => {}), goodbye.length * 80 + 1500);
 
             // ctx is stored by generated stream id; remove by value, not by a
@@ -290,7 +347,9 @@ const processTurn = async (text, ctx) => {
 
         } else {
             const aiStartedAt = Date.now();
-            const aiReply = await generateAIResponse(text, role, userId, null, previousTranscript, "call");
+            const aiReply = await generateAIResponse(
+                text, role, userId, null, previousTranscript, "call", agentId
+            );
             console.log("Telnyx AI timing:", { callId, aiMs: Date.now() - aiStartedAt });
 
             const updatedTranscript = previousTranscript + `\n\nCustomer:\n${text}\n\nAI:\n${aiReply}\n\n`;
@@ -305,7 +364,7 @@ const processTurn = async (text, ctx) => {
             });
 
             markSpeaking(ctx, aiReply);
-            await telnyx.sendSpeak(callControlId, aiReply);
+            await telnyx.sendSpeak(callControlId, aiReply, voice);
         }
 
     } catch (err) {

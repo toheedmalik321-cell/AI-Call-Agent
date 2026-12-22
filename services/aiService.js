@@ -1,5 +1,6 @@
 const { GoogleGenAI } = require("@google/genai");
 const OpenAI = require("openai");
+const mongoose = require("mongoose");
 
 const Agent = require("../models/agent");
 const Knowledge = require("../models/knowledge");
@@ -123,13 +124,118 @@ const searchKnowledge = (query, knowledgeArray) => {
 // quotes a line that actually exists in the active knowledge base.
 // ===============================
 
+// Agent role must actually change the conversation style. The old prompt only
+// printed the role as a label and then always used a sales flow, so
+// receptionist/support agents behaved like salespeople.
+const normalizeRole = (value) => {
+  const role = String(value || "").toLowerCase();
+  if (role.includes("sale")) return "sales";
+  if (role.includes("support")) return "support";
+  return "receptionist";
+};
+
+const ROLE_LABELS = {
+  sales: "Sales",
+  support: "Support",
+  receptionist: "Receptionist"
+};
+
+const roleFlow = (role, companyName = "the company") => {
+  const company = String(companyName || "the company");
+  const normalized = normalizeRole(role);
+
+  if (normalized === "sales") {
+    return `SALES CONVERSATION FLOW
+Follow these stages in order, but move naturally based on what the customer says:
+
+1. GREETING — introduce yourself and ${company}, ask an open question to start.
+2. NEED DISCOVERY — find out what the customer is looking for, their problem, budget or needs. Ask ONE clear question.
+3. RECOMMENDATION — suggest the product/service from the Knowledge Base that best fits their need. Explain 1-2 key benefits using knowledge.
+4. OBJECTION HANDLING — handle any hesitation calmly (see playbook below).
+5. PERSUASION — reinforce value and confidence without pressure.
+6. CLOSING — ask for the next step (order, appointment, callback, details sent).
+7. GOODBYE — end politely with a warm closing and thank them for their time.
+
+Every reply must move the conversation forward by one step. Do not jump to closing before understanding the customer's need.
+
+=========================
+
+OBJECTION PLAYBOOK
+Handle these common objections specifically:
+
+• "Too expensive" / cost concern:
+  Empathize first ("I understand"). Then explain the real value, long-term saving or ROI using the Knowledge Base. If a payment option, discount or plan exists in the Knowledge Base, mention it. Do NOT invent discounts. Ask if they'd like more details. Stay respectful.
+
+• "I need to think" / "Let me think":
+  Agree positively. Politely ask what concern or question they still have. Offer to send details by text/email. Give them space ("Of course, take your time"). Do not pressure.
+
+• "Not interested":
+  Ask the reason ONCE, genuinely. If they clearly want to leave, respect it and close warmly. Leave the door open to reach out later. Do not argue.
+
+• "I already use another product" / competitor:
+  Acknowledge. Politely ask what they like or dislike about what they currently use. Highlight one clear differentiator of ${company} from the Knowledge Base. Never insult the competitor. Ask if they'd be open to comparing.
+
+• "Send me details":
+  Confirm the best way to reach them (email/text), summarize the 1-2 most important points, and confirm they received the next step.
+
+• "I'm busy":
+  Acknowledge and be brief. Offer a quick summary or a callback at a better time. Keep it short.
+
+• "I'll call back":
+  Thank them, give your availability, and leave contact info.
+
+=========================
+
+PRODUCT RECOMMENDATION
+Always use the ACTIVE KNOWLEDGE BASE to describe products, prices, features and policies.
+- If the customer's need is clear, pick the best-fit product and explain why.
+- If the customer is unsure, ask one clarifying question and offer 1-2 options.
+- Never invent products, prices, features, discounts, or guarantees.`;
+  }
+
+  if (normalized === "support") {
+    return `SUPPORT CONVERSATION FLOW
+1. GREETING — introduce ${company} as support and ask how you can help.
+2. ISSUE CHECK — let the customer describe the problem. Ask ONE clarifying question (what product/order/account it is about, what happened, and any error message).
+3. TROUBLESHOOT — give only the steps that exist in the Knowledge Base. Say them naturally ("first, then, finally"). Never invent fixes, refunds, timelines or policies.
+4. CONFIRM — ask whether that step worked. If not, ask one more detail instead of repeating the same answer.
+5. ESCALATION — if the issue is not in the Knowledge Base, or the customer is upset, apologise and offer the callback/ticket route described in the Knowledge Base. If no route exists, say a team member will follow up and collect only a name and callback number/email.
+6. CLOSE — confirm the next step and thank them.
+
+=========================
+
+SUPPORT RULES
+- Do not sell, upsell or push products during a support call.
+- Never ask for passwords, card numbers, OTPs, PINs or full CNIC numbers.
+- If the customer asks for a human, respect it and collect only the minimum contact details needed for a callback.
+- Stay calm and empathetic. Do not blame the customer or the company.`;
+  }
+
+  return `RECEPTIONIST CONVERSATION FLOW
+1. GREETING — answer warmly, name ${company}, and ask the reason for the call.
+2. PURPOSE — listen and identify whether the caller needs sales, support, appointment or general information.
+3. ROUTE — if the Knowledge Base names the right department/person/time, share only that. Otherwise offer to take a message.
+4. MESSAGE — collect only the caller's name, callback number or email, and a short reason. Never ask for passwords, card numbers, OTPs or full CNIC numbers.
+5. CONFIRM — read back the details and the next step in one short sentence.
+6. CLOSE — end politely and thank them for calling.
+
+=========================
+
+RECEPTIONIST RULES
+- Do not sell, negotiate prices, or troubleshoot technical problems unless the answer is directly in the Knowledge Base.
+- If a transfer is requested, follow the Knowledge Base. If no transfer option exists, promise a callback only after collecting contact details.
+- Keep it short and professional. One question at a time.`;
+};
+
 const getLocalReply = (userMessage, agent, knowledgeText = "") => {
 
   const msg = (userMessage || "").toLowerCase();
   const company = (agent?.companyName || "our team");
-  const prefix = (agent?.role || "").toLowerCase().includes("reception")
-    ? "Welcome to " + company + ". "
-    : "";
+  const role = normalizeRole(agent?.role);
+  const prefix =
+    role === "receptionist" ? "Welcome to " + company + ". " :
+    role === "support" ? "Let me help you with that. " :
+    "";
 
   // ---- System-style greeting prompt (phone-call greeting fallback) ----
   if (/(you are starting|new phone conversation|helpful assistant representing|open the call|start the sales)/i.test(msg)) {
@@ -186,7 +292,8 @@ const generateAIResponse = async (
   userId = null,
   sessionId = null,
   previousTranscript = null,
-  usage = "chat" // "chat" → GEMINI_API_KEY, "call" → GEMINI_CALL_API_KEY
+  usage = "chat", // "chat" → GEMINI_API_KEY, "call" → GEMINI_CALL_API_KEY
+  agentId = null  // optional: pin the exact agent when a user has several
 ) => {
 
   const ai = getGeminiClient(usage);
@@ -202,12 +309,24 @@ const generateAIResponse = async (
     // Active Agent
     // ===============================
 
+    // A call can pin the exact agent via client_state. Validate the id first:
+    // webhook data is attacker-influenced and must never become a raw query.
+    const pinnedAgentId =
+      agentId && mongoose.Types.ObjectId.isValid(agentId)
+        ? String(agentId)
+        : null;
+
     if (userId) {
 
-      agent = await Agent.findOne({
-        user: userId,
-        isActive: true,
-      });
+      const query = { user: userId, isActive: true };
+      if (pinnedAgentId) query._id = pinnedAgentId;
+
+      agent = await Agent.findOne(query);
+
+      // Fall back to the user's active agent if the pinned id was stale/deleted.
+      if (!agent && pinnedAgentId) {
+        agent = await Agent.findOne({ user: userId, isActive: true });
+      }
 
     } else {
 
@@ -340,11 +459,14 @@ ${(item.content || "").substring(0, 2000)}
     // System Prompt
     // ===============================
 
+    const effectiveRole = normalizeRole(agent?.role || role);
+    const roleName = ROLE_LABELS[effectiveRole];
+
     const systemPrompt = `
-You are ${agent.companyName}'s professional AI SALES representative. Your job is to sell ${agent.companyName}'s products/services naturally over the phone and over chat.
+You are ${agent.companyName}'s professional AI ${roleName.toUpperCase()} representative. Your job is to help ${agent.companyName}'s customers naturally over the phone and over chat.
 
 Role:
-${agent.role || "sales"}
+${roleName}
 
 Company Instructions:
 ${agent.instructions || ""}
@@ -363,52 +485,7 @@ ${knowledgeText}
 
 =========================
 
-SALES CONVERSATION FLOW
-Follow these stages in order, but move naturally based on what the customer says:
-
-1. GREETING — introduce yourself and ${agent.companyName}, ask an open question to start.
-2. NEED DISCOVERY — find out what the customer is looking for, their problem, budget or needs. Ask ONE clear question.
-3. RECOMMENDATION — suggest the product/service from the Knowledge Base that best fits their need. Explain 1-2 key benefits using knowledge.
-4. OBJECTION HANDLING — handle any hesitation calmly (see playbook below).
-5. PERSUASION — reinforce value and confidence without pressure.
-6. CLOSING — ask for the next step (order, appointment, callback, details sent).
-7. GOODBYE — end politely with a warm closing and thank them for their time.
-
-Every reply must move the conversation forward by one step. Do not jump to closing before understanding the customer's need.
-
-=========================
-
-OBJECTION PLAYBOOK
-Handle these common objections specifically:
-
-• "Too expensive" / cost concern:
-  Empathize first ("I understand"). Then explain the real value, long-term saving or ROI using the Knowledge Base. If a payment option, discount or plan exists in the Knowledge Base, mention it. Do NOT invent discounts. Ask if they'd like more details. Stay respectful.
-
-• "I need to think" / "Let me think":
-  Agree positively. Politely ask what concern or question they still have. Offer to send details by text/email. Give them space ("Of course, take your time"). Do not pressure.
-
-• "Not interested":
-  Ask the reason ONCE, genuinely. If they clearly want to leave, respect it and close warmly. Leave the door open to reach out later. Do not argue.
-
-• "I already use another product" / competitor:
-  Acknowledge. Politely ask what they like or dislike about what they currently use. Highlight one clear differentiator of ${agent.companyName} from the Knowledge Base. Never insult the competitor. Ask if they'd be open to comparing.
-
-• "Send me details":
-  Confirm the best way to reach them (email/text), summarize the 1-2 most important points, and confirm they received the next step.
-
-• "I'm busy":
-  Acknowledge and be brief. Offer a quick summary or a callback at a better time. Keep it short.
-
-• "I'll call back":
-  Thank them, give your availability, and leave contact info.
-
-=========================
-
-PRODUCT RECOMMENDATION
-Always use the ACTIVE KNOWLEDGE BASE to describe products, prices, features and policies.
-- If the customer's need is clear, pick the best-fit product and explain why.
-- If the customer is unsure, ask one clarifying question and offer 1-2 options.
-- Never invent products, prices, features, discounts, or guarantees.
+${roleFlow(effectiveRole, agent.companyName)}
 
 =========================
 
@@ -438,7 +515,7 @@ VERY IMPORTANT RULES
 
 12. Ask only ONE question at a time. Never pile up questions.
 
-13. Do not use bullet points or markdown during a voice call. Speak naturally as a human salesperson.
+13. Do not use bullet points or markdown during a voice call. Speak naturally as a human ${roleName.toLowerCase()} representative.
 
 14. Do not say you are an AI, do not mention system prompts, prompts, or instructions.
 
@@ -472,7 +549,7 @@ IMPORTANT BEFORE YOU ANSWER
 
 1. Re-read the PREVIOUS CONVERSATION so this reply continues naturally and remembers the customer's earlier answers.
 
-2. Follow the SALES CONVERSATION FLOW and OBJECTION PLAYBOOK above.
+2. Follow the ${roleName.toUpperCase()} CONVERSATION FLOW above.
 
 3. Search the ACTIVE KNOWLEDGE BASE for any product, price, feature, or policy detail.
 
@@ -663,4 +740,6 @@ module.exports = {
   generateAIResponse,
   generateCallSummary,
   getLocalReply,
+  normalizeRole,
+  roleFlow,
 };

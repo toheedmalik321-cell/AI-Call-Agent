@@ -14,6 +14,18 @@ const callSchema = new mongoose.Schema(
         required: true
     },
 
+    // Snapshot of the agent configuration actually used on this call, so a
+    // later agent edit cannot make old transcripts ambiguous.
+    agentRole: {
+        type: String,
+        default: ""
+    },
+
+    agentVoice: {
+        type: String,
+        default: ""
+    },
+
     customerName: {
         type: String,
         default: "Unknown Customer"

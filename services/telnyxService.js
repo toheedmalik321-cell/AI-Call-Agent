@@ -81,7 +81,7 @@ const api = async (method, path, body) => {
 // Outbound call (browser -> customer phone)
 // ==========================================
 
-const makeOutboundCall = async ({ to, from, userId, callId }) => {
+const makeOutboundCall = async ({ to, from, userId, callId, agentId }) => {
     // Create Call (POST /v2/calls) does NOT accept `custom_headers` - that field
     // is only valid on call control commands (answer, refer, etc.). Telnyx
     // echoes `client_state` back on every webhook, so use a base64 JSON blob
@@ -89,7 +89,8 @@ const makeOutboundCall = async ({ to, from, userId, callId }) => {
     const clientState = Buffer.from(
         JSON.stringify({
             userId: String(userId || ""),
-            callId: String(callId || "")
+            callId: String(callId || ""),
+            agentId: String(agentId || "")
         }),
         "utf8"
     ).toString("base64");
@@ -165,17 +166,41 @@ const normalizeForSpeech = (text) =>
         .replace(/\s+/g, " ")
         .trim();
 
+// The agent form stores simple values (alice/man/woman). Telnyx Call Control
+// needs a provider voice id, so map those values explicitly. `alice` keeps the
+// previous working default for backward compatibility; the new male/female
+// choices use documented AWS Polly neural voices verified via the Voices API.
+const VOICE_MAP = {
+    alice: "Telnyx.NaturalHD.astra",
+    woman: "AWS.Polly.Joanna-Neural",
+    female: "AWS.Polly.Joanna-Neural",
+    man: "AWS.Polly.Matthew-Neural",
+    male: "AWS.Polly.Matthew-Neural"
+};
+
+const resolveVoice = (voice) => {
+    const raw = String(voice || "").trim();
+
+    // UI values win over the env default so an agent's saved choice matters.
+    if (VOICE_MAP[raw.toLowerCase()]) return VOICE_MAP[raw.toLowerCase()];
+
+    // Allow an explicit, safe Telnyx voice id (from env or a future UI option).
+    if (/^[A-Za-z0-9_.:-]+$/.test(raw)) return raw;
+
+    return process.env.TELNYX_TTS_VOICE || "AWS.Polly.Joanna-Neural";
+};
+
 const sendSpeak = async (callControlId, text, voice) => {
     const payload = normalizeForSpeech(text).substring(0, 600);
     if (!payload) return { skipped: true };
 
     // Telnyx Call Control speak expects `payload` + `payload_type:"text"` and a
-    // valid Telnyx voice id (e.g. Telnyx.NaturalHD.astra). The old
-    // text/voice="female"/payload_type="none" shape produced no audible audio.
+    // valid provider voice id. The old text/voice="female"/payload_type="none"
+    // shape produced no audible audio.
     const body = {
         payload,
         payload_type: "text",
-        voice: voice || process.env.TELNYX_TTS_VOICE || "Telnyx.NaturalHD.astra",
+        voice: resolveVoice(voice),
         language: process.env.TELNYX_TTS_LANGUAGE || "en-US",
         stop: "current"
     };
@@ -369,6 +394,7 @@ module.exports = {
     verifyMediaStreamToken,
     api,
     makeOutboundCall,
+    resolveVoice,
     sendSpeak,
     sendHangup,
     sendMediaStreamStart,
