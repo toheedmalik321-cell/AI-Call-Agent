@@ -61,6 +61,22 @@ const callSchema = new mongoose.Schema(
         default: ""
     },
 
+    // Structured business insights extracted by AI from the call transcript.
+    customerInterest: {
+        type: String,
+        default: ""
+    },
+
+    orderCount: {
+        type: Number,
+        default: 0
+    },
+
+    orderDetails: {
+        type: String,
+        default: ""
+    },
+
     // ==========================
     // Call Provider / Telnyx
     // ==========================

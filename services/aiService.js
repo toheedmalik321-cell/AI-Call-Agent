@@ -664,13 +664,14 @@ You are an analyst. Below is a phone call transcript between an AI ${role} agent
 
 Please produce a clear, concise business summary of the call. Structure the summary into these short sections:
 
-- Customer Need: what the customer wanted (1-2 lines)
+- Customer Need: exact product or laptop model, specifications, budget or quantity the customer asked for (1-2 lines; write "None mentioned" if unclear)
+- Orders Placed: how many orders or units the customer confirmed, with item/amount if stated, or "No order placed" (1 line)
 - Agent's Response: what the agent offered or recommended (1-2 lines)
 - Objection / Pain Point: any concern the customer raised, or "None" (1 line)
 - Outcome: did the customer book, buy, agree to callback, or leave? (1 line)
 - Follow-up Next Step: what should happen next (1 line)
 
-Keep it under 120 words total. Use plain text, no bullet symbols or markdown.
+Keep it under 130 words total. Use plain text, no bullet symbols or markdown.
 
 TRANSCRIPT:
 ${(transcript || "No transcript provided.").substring(0, 3000)}
@@ -733,12 +734,98 @@ ${(transcript || "No transcript provided.").substring(0, 3000)}
 };
 
 // ===============================
+// Extract structured call insights (product interest + orders)
+// ===============================
+
+const parseInsightsJson = (raw, transcript) => {
+  const fallback = {
+    customerInterest: "",
+    orderCount: 0,
+    orderDetails: "",
+    summary: String(transcript || "").substring(0, 500) || "No summary."
+  };
+  try {
+    const text = String(raw || "").replace(/```(?:json)?/gi, "").trim();
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start === -1 || end <= start) return fallback;
+    const obj = JSON.parse(text.slice(start, end + 1));
+    const count = Number(obj.orderCount);
+    return {
+      customerInterest: String(obj.customerInterest || "").trim().slice(0, 300),
+      orderCount: Number.isFinite(count) && count > 0 ? Math.min(1000, Math.floor(count)) : 0,
+      orderDetails: String(obj.orderDetails || "").trim().slice(0, 500),
+      summary: String(obj.summary || "").trim().slice(0, 1500) || fallback.summary
+    };
+  } catch (err) {
+    return fallback;
+  }
+};
+
+const extractCallInsights = async (
+  transcript,
+  companyName = "the company",
+  role = "sales",
+  usage = "call"
+) => {
+  const prompt = `
+You are a call analytics assistant for ${companyName}. Read this phone call transcript between an AI ${role} agent and a customer.
+
+Return ONLY a JSON object with these exact keys (no markdown, no extra text):
+{
+  "customerInterest": "The exact laptop/product model, specifications, budget or quantity the customer asked for. Use 'None mentioned' if no specific product was requested.",
+  "orderCount": 0,
+  "orderDetails": "What the customer ordered or agreed to buy (item, quantity, price if mentioned). Use 'No order placed' if no purchase was confirmed.",
+  "summary": "Short business summary in plain text, under 100 words, covering customer need, orders placed, objections, outcome and next step."
+}
+
+Rules:
+- Count only confirmed orders or units, not vague interest. If the customer only enquired about a laptop without ordering, orderCount must be 0.
+- If the customer confirms buying 2 laptops, set orderCount to 2.
+- Never invent product names, prices, or orders that are not in the transcript.
+
+TRANSCRIPT:
+${String(transcript || "No transcript provided.").substring(0, 4000)}
+`;
+
+  try {
+    const ai = getGeminiClient(usage);
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: prompt
+    });
+    const text = response.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    return parseInsightsJson(text, transcript);
+  } catch (geminiError) {
+    console.log("Gemini insights failed, trying OpenAI...");
+    try {
+      const openaiClient = createOpenAIClient(usage);
+      const openAIResponse = await openaiClient.chat.completions.create({
+        model: "gpt-4.1-mini",
+        messages: [
+          { role: "system", content: "You extract structured sales insights from call transcripts. Return JSON only." },
+          { role: "user", content: prompt }
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: 350
+      });
+      const text = openAIResponse.choices?.[0]?.message?.content || "";
+      return parseInsightsJson(text, transcript);
+    } catch (openAIError) {
+      console.log("OpenAI insights failed:", openAIError.message);
+      return parseInsightsJson("", transcript);
+    }
+  }
+};
+
+// ===============================
 // Export
 // ===============================
 
 module.exports = {
   generateAIResponse,
   generateCallSummary,
+  extractCallInsights,
   getLocalReply,
   normalizeRole,
   roleFlow,

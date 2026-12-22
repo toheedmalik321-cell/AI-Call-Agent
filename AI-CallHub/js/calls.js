@@ -33,7 +33,7 @@ async function loadCalls() {
         const q = (document.getElementById("callSearch")?.value || "").toLowerCase().trim();
         const statusFilter = document.getElementById("statusFilter")?.value || "all";
         const filtered = calls.filter(c => {
-            const hay = `${c.customerName || ""} ${c.phoneNumber || ""} ${c.customerMessage || ""} ${c.outcome || ""} ${c.failureReason || ""} ${c.agent?.companyName || ""} ${c.agentRole || c.agent?.role || ""}`.toLowerCase();
+            const hay = `${c.customerName || ""} ${c.phoneNumber || ""} ${c.customerMessage || ""} ${c.outcome || ""} ${c.failureReason || ""} ${c.customerInterest || ""} ${c.orderDetails || ""} ${c.callSummary || ""} ${c.agent?.companyName || ""} ${c.agentRole || c.agent?.role || ""}`.toLowerCase();
             const okQ = !q || hay.includes(q);
             const okS = statusFilter === "all" || c.status === statusFilter;
             return okQ && okS;
@@ -44,7 +44,7 @@ async function loadCalls() {
         if (filtered.length === 0) {
             table.innerHTML = `
             <tr>
-                <td colspan="7" class="px-6 py-14 text-center">
+                <td colspan="9" class="px-6 py-14 text-center">
                     <div class="max-w-md mx-auto">
                         <div class="w-14 h-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-2xl mb-4 mx-auto">📞</div>
                         <p class="text-slate-200 font-semibold">No call records found</p>
@@ -58,7 +58,8 @@ async function loadCalls() {
         filtered.forEach(call => {
             const role = call.agentRole || call.agent?.role || "-";
             const voice = call.agentVoice || call.agent?.voice || "-";
-            const outcome = call.failureReason || call.outcome || (call.callSummary ? String(call.callSummary).slice(0, 60) : "-");
+            const outcome = call.failureReason || call.outcome || (call.callSummary ? String(call.callSummary).slice(0, 90) : "-");
+            const orders = Number(call.orderCount || 0);
             table.innerHTML += `
             <tr class="hover:bg-white/[0.02] transition">
                 <td class="px-5 py-4">
@@ -71,6 +72,12 @@ async function loadCalls() {
                     <div class="text-xs text-slate-500 mt-1">${escapeHtml(voice)}</div>
                 </td>
                 <td class="px-5 py-4">${badge(call.status)}</td>
+                <td class="px-5 py-4 text-teal-300 max-w-[220px]"><div class="truncate" title="${escapeHtml(call.customerInterest || "")}">${escapeHtml(call.customerInterest || "-")}</div></td>
+                <td class="px-5 py-4">
+                    ${orders > 0
+                        ? `<span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">${escapeHtml(orders)} confirmed</span>`
+                        : `<span class="text-xs text-slate-500">None</span>`}
+                </td>
                 <td class="px-5 py-4 text-slate-300">${escapeHtml(call.duration ?? 0)} sec</td>
                 <td class="px-5 py-4 text-slate-400 max-w-[260px]"><div class="truncate" title="${escapeHtml(outcome)}">${escapeHtml(outcome)}</div></td>
                 <td class="px-5 py-4">
@@ -92,8 +99,10 @@ function updateStats(calls) {
     const calling = document.getElementById("callingCount");
     const failed = document.getElementById("failedCount");
     const pending = document.getElementById("pendingCount");
+    const totalOrders = document.getElementById("totalOrdersCount");
     if (!total) return;
     total.textContent = calls.length;
+    if (totalOrders) totalOrders.textContent = calls.reduce((sum, c) => sum + Number(c.orderCount || 0), 0);
     completed.textContent = calls.filter(c => c.status === "completed").length;
     calling.textContent = calls.filter(c => c.status === "calling").length;
     failed.textContent = calls.filter(c => c.status === "failed").length;

@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const Agent = require("../models/agent");
 const Call = require("../models/call");
-const { generateAIResponse, generateCallSummary, normalizeRole } = require("../services/aiService");
+const { generateAIResponse, extractCallInsights, normalizeRole } = require("../services/aiService");
 const telnyx = require("../services/telnyxService");
 
 // ==========================================
@@ -76,6 +76,20 @@ const describeHangup = (cause, wasAnswered) => {
         return "The call ended before anyone answered (voicemail or automated menu).";
     }
     return "The call was not answered (" + String(cause).replace(/[_-]+/g, " ").trim() + ").";
+};
+
+// Runs once a call is over: turn the transcript into a readable summary plus
+// structured fields (which product/laptop the customer wanted, orders placed).
+const finalizeCallInsights = (callId, transcript, companyName, role) => {
+    if (!callId || !String(transcript || "").trim()) return;
+    extractCallInsights(transcript, companyName || "the company", role || "sales")
+        .then((insights) => Call.findByIdAndUpdate(callId, {
+            callSummary: insights.summary,
+            customerInterest: insights.customerInterest,
+            orderCount: insights.orderCount,
+            orderDetails: insights.orderDetails
+        }))
+        .catch((err) => console.error("Telnyx insights error:", err.message));
 };
 
 const callStatus = async (req, res) => {
@@ -398,8 +412,12 @@ const onHangup = async (evt, forcedFailure = false) => {
             telnyxCallControlId: evt.callControlId
         }).sort({ createdAt: -1 });
 
+        let ctx = null;
         for (const [key, value] of activeCalls.entries()) {
-            if (value.callControlId === evt.callControlId) activeCalls.delete(key);
+            if (value.callControlId === evt.callControlId) {
+                ctx = value;
+                activeCalls.delete(key);
+            }
         }
 
         const wasAnswered = Boolean(call && call.answeredAt);
@@ -457,6 +475,15 @@ const onHangup = async (evt, forcedFailure = false) => {
             duration
         });
 
+        if (!failed && call.transcript) {
+            finalizeCallInsights(
+                call._id,
+                call.transcript,
+                ctx && ctx.companyName,
+                ctx && ctx.role
+            );
+        }
+
     } catch (err) {
         console.error("Telnyx onHangup error:", err.message);
     }
@@ -500,9 +527,7 @@ const processTurn = async (text, ctx) => {
                 duration
             });
 
-            generateCallSummary(updatedTranscript, ctx.companyName, role)
-                .then((summary) => Call.findByIdAndUpdate(callId, { callSummary: summary }))
-                .catch((e) => console.error("Telnyx summary error:", e.message));
+            finalizeCallInsights(callId, updatedTranscript, ctx.companyName, role);
 
             markSpeaking(ctx, goodbye);
             await telnyx.sendSpeak(callControlId, goodbye, voice);
@@ -528,7 +553,6 @@ const processTurn = async (text, ctx) => {
                 transcript: updatedTranscript,
                 customerMessage: text,
                 aiReply,
-                callSummary: updatedTranscript.substring(0, 1000),
                 duration
             });
 

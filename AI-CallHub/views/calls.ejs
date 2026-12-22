@@ -42,19 +42,20 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Total Calls</p><h2 id="totalCallCount" class="text-3xl font-bold mt-2 text-teal-300">0</h2></div>
         <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Completed</p><h2 id="completedCount" class="text-3xl font-bold mt-2 text-green-400">0</h2></div>
         <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Calling</p><h2 id="callingCount" class="text-3xl font-bold mt-2 text-yellow-400">0</h2></div>
         <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Failed</p><h2 id="failedCount" class="text-3xl font-bold mt-2 text-red-400">0</h2></div>
         <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Pending</p><h2 id="pendingCount" class="text-3xl font-bold mt-2 text-teal-300">0</h2></div>
+        <div class="glass rounded-2xl p-5 border border-white/10"><p class="text-sm text-slate-400">Orders</p><h2 id="totalOrdersCount" class="text-3xl font-bold mt-2 text-emerald-300">0</h2></div>
     </div>
 
     <div class="glass rounded-3xl overflow-hidden border border-white/10 shadow-xl shadow-black/10">
         <div class="px-6 py-5 border-b border-white/10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
                 <h2 class="text-lg font-semibold">Recent Call Activity</h2>
-                <p class="text-sm text-slate-500 mt-1">Search by customer, phone number, message, role, or outcome.</p>
+                <p class="text-sm text-slate-500 mt-1">Search by customer, phone number, laptop request, orders, role, or outcome.</p>
             </div>
             <div class="flex flex-col sm:flex-row gap-3">
                 <input id="callSearch" type="text" placeholder="Search calls..." class="w-full sm:w-72 px-4 py-3 rounded-xl bg-white/[0.035] border border-white/10 text-white placeholder:text-slate-500 outline-none focus:border-teal-500/60">
@@ -69,20 +70,22 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[980px]">
+            <table class="w-full min-w-[1140px]">
                 <thead class="bg-white/[0.025] border-b border-white/10">
                     <tr>
                         <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Customer</th>
                         <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Phone</th>
                         <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Agent / Voice</th>
                         <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Status</th>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Product Requested</th>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Orders</th>
                         <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Duration</th>
                         <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Outcome / Summary</th>
                         <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="callsTable" class="divide-y divide-white/[0.06]">
-                    <tr><td colspan="7" class="px-6 py-14 text-center text-slate-400">Loading call records...</td></tr>
+                    <tr><td colspan="9" class="px-6 py-14 text-center text-slate-400">Loading call records...</td></tr>
                 </tbody>
             </table>
         </div>

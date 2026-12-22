@@ -47,7 +47,7 @@ const getDashboard = async (req, res) => {
 
         })
 
-        .select("customerName phoneNumber status duration createdAt")
+        .select("customerName phoneNumber status duration createdAt customerInterest orderCount orderDetails callSummary failureReason")
 
         .sort({
 
@@ -247,6 +247,27 @@ const statusData = statusDist.map(s => ({
     count: s.count
 }));
 
+// ===========================
+// Confirmed orders from AI calls
+// ===========================
+
+const orderResult = await Call.aggregate([
+    { $match: { user: new mongoose.Types.ObjectId(req.user.id) } },
+    {
+        $group: {
+            _id: null,
+            orders: { $sum: { $ifNull: ["$orderCount", 0] } }
+        }
+    }
+]);
+
+const ordersFromCalls = orderResult.length > 0 ? (orderResult[0].orders || 0) : 0;
+
+const productRequests = await Call.countDocuments({
+    user: req.user.id,
+    customerInterest: { $exists: true, $ne: "", $not: /^none mentioned/i }
+});
+
 
 
       // ===========================
@@ -278,6 +299,10 @@ res.status(200).json({
         weekData,
 
         statusData,
+
+        ordersFromCalls,
+
+        productRequests,
 
         recentCalls,
 

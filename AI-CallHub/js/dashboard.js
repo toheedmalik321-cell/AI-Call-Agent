@@ -81,6 +81,11 @@ const avg = Number(data.data.averageDuration || 0);
 document.getElementById("averageDuration").innerText =
     avg < 60 ? avg + " sec" : Math.floor(avg / 60) + " min";
 
+const ordersEl = document.getElementById("ordersFromCalls");
+if (ordersEl) ordersEl.innerText = data.data.ordersFromCalls || 0;
+const requestsEl = document.getElementById("productRequests");
+if (requestsEl) requestsEl.innerText = data.data.productRequests || 0;
+
 // ===========================
 // Weekly Calls Chart
 // ===========================
@@ -266,6 +271,24 @@ if (data.data.recentCalls.length === 0) {
         </span>
 
     </div>
+
+    ${
+        call.customerInterest
+            ? `<p class="text-xs text-teal-300 mt-2">${escapeHtml(call.customerInterest)}</p>`
+            : ""
+    }
+
+    ${
+        Number(call.orderCount) > 0
+            ? `<p class="text-xs text-emerald-300 mt-1">${escapeHtml(call.orderCount)} order${Number(call.orderCount) === 1 ? "" : "s"} confirmed</p>`
+            : ""
+    }
+
+    ${
+        !call.customerInterest && call.failureReason
+            ? `<p class="text-xs text-red-300 mt-2">${escapeHtml(call.failureReason)}</p>`
+            : ""
+    }
 
     <div class="flex justify-between mt-3 text-xs text-slate-400">
 

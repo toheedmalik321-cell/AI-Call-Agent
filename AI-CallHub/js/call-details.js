@@ -89,6 +89,13 @@ async function loadCall() {
         document.getElementById("duration").innerText =
             (call.duration || 0) + " sec";
 
+        const interestEl = document.getElementById("customerInterest");
+        if (interestEl) interestEl.innerText = call.customerInterest || "None mentioned";
+        const orderCountEl = document.getElementById("orderCount");
+        if (orderCountEl) orderCountEl.innerText = Number(call.orderCount || 0) + " order(s)";
+        const orderDetailsEl = document.getElementById("orderDetails");
+        if (orderDetailsEl) orderDetailsEl.innerText = call.orderDetails || "No order placed";
+
         document.getElementById("customerMessage").innerText =
             call.customerMessage || "No message";
 
