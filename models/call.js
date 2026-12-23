@@ -133,6 +133,12 @@ const callSchema = new mongoose.Schema(
         default: 0
     },
 
+    // Answered conversation seconds counted against the plan's monthly minutes
+    billedSeconds: {
+        type: Number,
+        default: 0
+    },
+
     startedAt: {
         type: Date,
         default: Date.now

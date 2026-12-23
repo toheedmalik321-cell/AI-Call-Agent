@@ -3,6 +3,8 @@ const Call = require("../models/call");
 const Chat = require("../models/chat");
 const Agent = require("../models/agent");
 const Knowledge = require("../models/knowledge");
+const User = require("../models/user");
+const usageService = require("../services/usageService");
 
 // ===============================
 // Dashboard
@@ -268,7 +270,14 @@ const productRequests = await Call.countDocuments({
     customerInterest: { $exists: true, $ne: "", $not: /^none mentioned/i }
 });
 
+// ===========================
+// Monthly call-minute usage
+// ===========================
 
+const userDoc = await User.findById(req.user.id)
+    .select("plan subscriptionStatus currentPeriodEnd")
+    .lean();
+const usage = await usageService.getUsage(req.user.id, userDoc);
 
       // ===========================
 // Response
@@ -303,6 +312,8 @@ res.status(200).json({
         ordersFromCalls,
 
         productRequests,
+
+        usage,
 
         recentCalls,
 

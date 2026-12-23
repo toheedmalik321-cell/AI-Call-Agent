@@ -86,6 +86,45 @@ if (ordersEl) ordersEl.innerText = data.data.ordersFromCalls || 0;
 const requestsEl = document.getElementById("productRequests");
 if (requestsEl) requestsEl.innerText = data.data.productRequests || 0;
 
+// Monthly call-minute allowance
+const usage = data.data.usage;
+if (usage) {
+    const usageText = document.getElementById("usageText");
+    const usageBar = document.getElementById("usageBar");
+    const usageProgress = document.getElementById("usageProgress");
+    const usageHint = document.getElementById("usageHint");
+    const usageUpgrade = document.getElementById("usageUpgradeLink");
+    const planName = String(usage.plan || "free").replace(/^./, c => c.toUpperCase());
+
+    if (usage.unlimited) {
+        if (usageText) usageText.innerText = planName + " plan \u00b7 Unlimited call minutes";
+        if (usageBar) usageBar.style.width = "100%";
+        if (usageProgress) usageProgress.setAttribute("aria-valuenow", "100");
+        if (usageHint) usageHint.innerText = usage.usedMinutes + " minutes used this period \u00b7 No minute limit on your plan.";
+        if (usageUpgrade) usageUpgrade.classList.add("hidden");
+    } else {
+        const pct = Number(usage.percent || 0);
+        if (usageText) {
+            usageText.innerText = usage.usedMinutes + " of " + usage.limitMinutes +
+                " minutes used (" + planName + " plan)";
+        }
+        if (usageBar) {
+            usageBar.style.width = pct + "%";
+            usageBar.className = "h-full rounded-full transition-all duration-500 " +
+                (pct >= 90 ? "bg-gradient-to-r from-rose-500 to-amber-400"
+                    : pct >= 70 ? "bg-gradient-to-r from-amber-400 to-orange-400"
+                        : "bg-gradient-to-r from-teal-400 to-emerald-400");
+        }
+        if (usageProgress) usageProgress.setAttribute("aria-valuenow", String(pct));
+        if (usageHint) {
+            usageHint.innerText = usage.remainingMinutes + " minutes remaining \u00b7 Only answered conversation time counts.";
+        }
+        if (usageUpgrade) {
+            usageUpgrade.classList.toggle("hidden", pct < 70);
+        }
+    }
+}
+
 // ===========================
 // Weekly Calls Chart
 // ===========================
@@ -692,6 +731,19 @@ if (startCallBtn) {
 
                 return;
 
+            }
+
+            // Quota reached: show the upgrade path clearly instead of a generic error.
+            if (res.status === 402 && data && data.code === "MINUTE_LIMIT_REACHED") {
+                const usageEl = document.getElementById("usageText");
+                if (usageEl && data.usage) {
+                    usageEl.innerText = data.usage.usedMinutes + " of " +
+                        data.usage.limitMinutes + " minutes used (limit reached)";
+                }
+                const upgradeEl = document.getElementById("usageUpgradeLink");
+                if (upgradeEl) upgradeEl.classList.remove("hidden");
+                const barEl = document.getElementById("usageBar");
+                if (barEl) barEl.style.width = "100%";
             }
 
             const message =

@@ -4,6 +4,7 @@ const Call = require("../models/call");
 const { generateAIResponse, extractCallInsights, normalizeRole } = require("../services/aiService");
 const telnyx = require("../services/telnyxService");
 const recordingService = require("../services/recordingService");
+const usageService = require("../services/usageService");
 
 // ==========================================
 // Active call sessions (streamId -> context)
@@ -185,6 +186,17 @@ const startCall = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Enter a valid number with country code, e.g. +923001234567"
+            });
+        }
+
+        // Enforce the plan's monthly call-minute allowance before dialing.
+        const quota = await usageService.checkCallQuota(req.user.id);
+        if (!quota.allowed) {
+            return res.status(402).json({
+                success: false,
+                code: "MINUTE_LIMIT_REACHED",
+                message: quota.message,
+                usage: quota.usage
             });
         }
 
@@ -503,6 +515,8 @@ const onHangup = async (evt, forcedFailure = false) => {
 
         const failed = forcedFailure || !wasAnswered;
 
+        const billedSeconds = failed ? 0 : duration;
+
         await Call.findByIdAndUpdate(call._id, {
             status: failed ? "failed" : "completed",
             lastEvent: evt.eventType,
@@ -511,8 +525,19 @@ const onHangup = async (evt, forcedFailure = false) => {
                 ? (reason || "The call could not be delivered to the customer.")
                 : "",
             endedAt,
-            duration
+            duration,
+            billedSeconds
         });
+
+        if (billedSeconds > 0) {
+            await usageService.recordCompletedCall({
+                userId: call.user.toString(),
+                callId: call._id,
+                seconds: billedSeconds
+            }).catch((usageErr) => {
+                console.error("Usage billing error:", usageErr.message);
+            });
+        }
 
         if (!failed && call.transcript) {
             finalizeCallInsights(

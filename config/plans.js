@@ -53,8 +53,8 @@ const plans = [
     }
 ];
 
-// Soft limits used by the non-calling parts of the app (agents, etc.).
-// Call-minute enforcement lives in the calling pipeline, which is out of scope.
+// Plan limits enforced in the app: agent creation (maxAgents) and answered
+// Telnyx call seconds per billing period (monthlyMinutes, via usageService).
 const PLAN_LIMITS = {
     free: { maxAgents: 1, monthlyMinutes: 20 },
     pro: { maxAgents: Infinity, monthlyMinutes: 500 },

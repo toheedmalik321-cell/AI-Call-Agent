@@ -253,6 +253,24 @@
             <div id="callStatusHistory" class="hidden mt-4 pt-4 border-t border-white/10 space-y-2"></div>
         </section>
 
+        <!-- MONTHLY CALL MINUTES / PLAN QUOTA -->
+        <section id="usagePanel" class="glass section-card rounded-2xl p-5 mb-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-semibold tracking-wide uppercase text-slate-300">Monthly Call Minutes</h2>
+                    <p id="usageText" class="text-sm text-slate-400 mt-0.5">Loading your usage...</p>
+                </div>
+                <a id="usageUpgradeLink" href="/plans"
+                   class="hidden self-start sm:self-center px-3 py-1.5 rounded-full text-xs font-semibold border border-teal-400/30 bg-teal-500/10 text-teal-300 hover:bg-teal-500/20 transition">
+                    Upgrade Plan &rarr;
+                </a>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden mt-4" role="progressbar" aria-label="Monthly call minutes used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="usageProgress">
+                <div id="usageBar" class="h-full rounded-full bg-gradient-to-r from-teal-400 to-emerald-400 transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <p id="usageHint" class="text-xs text-slate-500 mt-2">Only answered conversation time counts toward your monthly allowance.</p>
+        </section>
+
         <!-- QUICK ACTIONS -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
 
