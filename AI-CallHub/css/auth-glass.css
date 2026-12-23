@@ -1,0 +1,272 @@
+/* =========================================================
+   AI CallHub - Full "Sheesha" (Crystal Glass) Auth Finish
+   Loaded after app-premium / lamp-auth / auth-polish.
+   Keeps lamp reveal, dark-on-load and all form IDs intact.
+   ========================================================= */
+
+/* Glass panel behind the card gives the crystal something to refract */
+body.has-lamp-auth .auth-reveal-wrap {
+  background:
+    radial-gradient(680px 420px at 78% 12%, rgba(94,234,212,.12), transparent 62%),
+    radial-gradient(560px 420px at 18% 88%, rgba(56,189,248,.10), transparent 64%),
+    linear-gradient(135deg, rgba(255,255,255,.025), rgba(255,255,255,.005) 50%, rgba(45,212,191,.03)) !important;
+}
+body.has-lamp-auth .auth-reveal-wrap::before {
+  content: "";
+  position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: linear-gradient(118deg,
+    transparent 18%,
+    rgba(255,255,255,.018) 30%,
+    rgba(255,255,255,.045) 34%,
+    transparent 42%,
+    transparent 70%,
+    rgba(255,255,255,.022) 76%,
+    transparent 84%);
+}
+
+/* ============ MAIN CRYSTAL GLASS CARD ============ */
+body.has-lamp-auth .login-card,
+body.has-lamp-auth .signup-card,
+body.has-lamp-auth .auth-card-premium {
+  position: relative;
+  overflow: hidden;
+  border-radius: 30px !important;
+  background:
+    linear-gradient(138deg,
+      rgba(255,255,255,.17) 0%,
+      rgba(255,255,255,.06) 26%,
+      rgba(255,255,255,.02) 56%,
+      rgba(45,212,191,.09) 100%) !important;
+  background-color: rgba(8,14,28,.42) !important;
+  border: 1px solid rgba(255,255,255,.26) !important;
+  backdrop-filter: blur(34px) saturate(180%) brightness(1.08) !important;
+  -webkit-backdrop-filter: blur(34px) saturate(180%) brightness(1.08) !important;
+  box-shadow:
+    0 42px 120px rgba(0,0,0,.62),
+    0 0 0 1px rgba(94,234,212,.12),
+    0 0 70px rgba(45,212,191,.10),
+    inset 0 2px 0 rgba(255,255,255,.36),
+    inset 0 -1px 0 rgba(255,255,255,.10),
+    inset 0 0 70px rgba(45,212,191,.07) !important;
+}
+
+/* Fixed mirror reflection across the glass face */
+body.has-lamp-auth .auth-card-premium::before {
+  content: "";
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, transparent 10%, rgba(94,234,212,.95) 48%, rgba(56,189,248,.65) 62%, transparent 90%),
+    linear-gradient(122deg,
+      rgba(255,255,255,.20) 0%,
+      rgba(255,255,255,.07) 18%,
+      rgba(255,255,255,.01) 34%,
+      transparent 48%),
+    linear-gradient(180deg, rgba(255,255,255,.14) 0%, transparent 12%);
+  background-size: 100% 2px, 100% 100%, 100% 100%;
+  background-position: top center, center, center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Sweeping glass shine on hover (both login + register) */
+body.has-lamp-auth .auth-card-premium::after,
+body.has-lamp-auth .glass::after,
+body.has-lamp-auth .login-card::after {
+  content: "";
+  position: absolute; top: -20%; bottom: -20%; left: -45%;
+  width: 38%;
+  border-radius: inherit;
+  background: linear-gradient(105deg,
+    transparent 0%,
+    rgba(255,255,255,.05) 32%,
+    rgba(255,255,255,.22) 50%,
+    rgba(255,255,255,.05) 68%,
+    transparent 100%);
+  transform: translateX(-140%) skewX(-14deg);
+  transition: transform 1.15s cubic-bezier(.22,1,.36,1);
+  pointer-events: none;
+  z-index: 1;
+}
+body.has-lamp-auth .auth-card-premium:hover::after,
+body.has-lamp-auth .glass:hover::after,
+body.has-lamp-auth .login-card:hover::after {
+  transform: translateX(460%) skewX(-14deg);
+}
+
+body.has-lamp-auth .login-card > *,
+body.has-lamp-auth .signup-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* ============ GLASS CHROME ============ */
+body.has-lamp-auth .auth-home-link {
+  color: #dbeafe;
+  background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.03)) !important;
+  border: 1px solid rgba(255,255,255,.20) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 10px 26px rgba(0,0,0,.22);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+body.has-lamp-auth .auth-home-link:hover {
+  color: #ffffff;
+  border-color: rgba(94,234,212,.55) !important;
+  background: linear-gradient(145deg, rgba(45,212,191,.22), rgba(255,255,255,.06)) !important;
+  box-shadow: 0 0 26px rgba(45,212,191,.25), inset 0 1px 0 rgba(255,255,255,.32);
+}
+
+body.has-lamp-auth .auth-badge-icon {
+  background: linear-gradient(145deg, rgba(255,255,255,.24), rgba(45,212,191,.14) 55%, rgba(255,255,255,.04)) !important;
+  border: 1px solid rgba(255,255,255,.36) !important;
+  box-shadow:
+    0 18px 44px rgba(13,148,136,.30),
+    inset 0 2px 0 rgba(255,255,255,.45),
+    inset 0 -1px 0 rgba(255,255,255,.10) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+body.has-lamp-auth .auth-eyebrow {
+  background: linear-gradient(145deg, rgba(255,255,255,.14), rgba(45,212,191,.08)) !important;
+  border: 1px solid rgba(255,255,255,.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.26);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+body.has-lamp-auth .auth-step {
+  background: linear-gradient(145deg, rgba(255,255,255,.11), rgba(255,255,255,.03)) !important;
+  border: 1px solid rgba(255,255,255,.18) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.20);
+}
+
+/* ============ CRYSTAL INPUT FIELDS ============ */
+body.has-lamp-auth #loginForm .input-field,
+body.has-lamp-auth #registerForm .auth-input {
+  color: #f8fafc !important;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.03) 60%, rgba(45,212,191,.04)) !important;
+  background-color: rgba(4,9,20,.44) !important;
+  border: 1px solid rgba(255,255,255,.22) !important;
+  border-radius: 14px !important;
+  box-shadow:
+    inset 0 2px 6px rgba(0,0,0,.24),
+    inset 0 1px 0 rgba(255,255,255,.16),
+    0 4px 16px rgba(0,0,0,.14) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+body.has-lamp-auth #loginForm .input-field::placeholder,
+body.has-lamp-auth #registerForm .auth-input::placeholder {
+  color: rgba(203,213,225,.46) !important;
+}
+body.has-lamp-auth #loginForm .input-field:hover,
+body.has-lamp-auth #registerForm .auth-input:hover {
+  border-color: rgba(255,255,255,.34) !important;
+}
+body.has-lamp-auth #loginForm .input-field:focus,
+body.has-lamp-auth #registerForm .auth-input:focus {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.16), rgba(45,212,191,.10)) !important;
+  border-color: rgba(94,234,212,.85) !important;
+  box-shadow:
+    0 0 0 4px rgba(45,212,191,.18),
+    0 0 28px rgba(45,212,191,.22),
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 2px 6px rgba(0,0,0,.18) !important;
+}
+body.has-lamp-auth .auth-field-icon { color: #9fb4cc !important; }
+body.has-lamp-auth .auth-field:focus-within .auth-field-icon { color: #5eead4 !important; }
+
+body.has-lamp-auth #loginForm .auth-toggle,
+body.has-lamp-auth #registerForm .auth-toggle {
+  color: #a7f3d0 !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.16), rgba(45,212,191,.10)) !important;
+  border: 1px solid rgba(255,255,255,.26) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+body.has-lamp-auth #loginForm .auth-toggle:hover,
+body.has-lamp-auth #registerForm .auth-toggle:hover {
+  color: #ffffff !important;
+  border-color: rgba(94,234,212,.60) !important;
+}
+
+/* ============ CRYSTAL CTA ============ */
+body.has-lamp-auth #loginForm .login-btn,
+body.has-lamp-auth #registerBtn {
+  border: 1px solid rgba(167,243,208,.65) !important;
+  border-radius: 15px !important;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,.04) 38%, transparent 40%),
+    linear-gradient(135deg, #0d9488 0%, #14b8a6 45%, #10b981 100%) !important;
+  box-shadow:
+    0 20px 48px rgba(13,148,136,.42),
+    0 0 34px rgba(45,212,191,.24),
+    inset 0 2px 0 rgba(255,255,255,.50),
+    inset 0 -1px 0 rgba(0,0,0,.18) !important;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0,0,0,.16);
+  min-height: 54px;
+}
+body.has-lamp-auth #loginForm .login-btn:hover,
+body.has-lamp-auth #registerBtn:not(:disabled):hover {
+  filter: brightness(1.08);
+  box-shadow:
+    0 26px 60px rgba(13,148,136,.52),
+    0 0 44px rgba(45,212,191,.34),
+    inset 0 2px 0 rgba(255,255,255,.60) !important;
+}
+body.has-lamp-auth #loginForm .login-btn::after,
+body.has-lamp-auth #registerBtn::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 22%, rgba(255,255,255,.32) 50%, transparent 78%);
+  transform: translateX(-130%);
+  transition: transform .7s ease;
+  pointer-events: none;
+}
+body.has-lamp-auth #loginForm .login-btn:hover::after,
+body.has-lamp-auth #registerBtn:not(:disabled):hover::after {
+  transform: translateX(130%);
+}
+
+/* ============ GLASS LINKS & CHIPS ============ */
+body.has-lamp-auth .auth-divider .line {
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.34), rgba(94,234,212,.45), rgba(255,255,255,.34), transparent);
+}
+body.has-lamp-auth .auth-forgot {
+  background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(45,212,191,.08)) !important;
+  border: 1px solid rgba(255,255,255,.20) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.20);
+}
+body.has-lamp-auth .auth-meta-row span {
+  padding: 5px 11px;
+  border-radius: 999px;
+  color: #cbd5e1;
+  background: linear-gradient(145deg, rgba(255,255,255,.09), rgba(255,255,255,.02));
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+body.has-lamp-auth #resendBtn {
+  background: linear-gradient(145deg, rgba(255,255,255,.14), rgba(255,255,255,.04)) !important;
+  border: 1px solid rgba(255,255,255,.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.has-lamp-auth .auth-card-premium::after,
+  body.has-lamp-auth .glass::after,
+  body.has-lamp-auth .login-card::after,
+  body.has-lamp-auth #loginForm .login-btn::after,
+  body.has-lamp-auth #registerBtn::after { transition: none; }
+}
+@media (hover: none) and (pointer: coarse) {
+  body.has-lamp-auth .auth-card-premium::after,
+  body.has-lamp-auth .glass::after,
+  body.has-lamp-auth .login-card::after { display: none; }
+}
