@@ -12,15 +12,15 @@ body.has-lamp-auth {
   align-items: stretch;
 }
 
-/* Contained polish: soft 460px halo only around the lamp, no page-wide spill */
+/* Contained polish: 460px halo only around the lamp, no page-wide spill */
 .lamp-ambient {
   position: fixed; left: 25%; top: 42%; z-index: 41;
   width: 460px; height: 460px;
   transform: translate(-50%, -50%);
   pointer-events: none;
   background: radial-gradient(circle at 50% 50%,
-    rgba(255,232,170,.12) 0%,
-    rgba(255,220,140,.06) 38%,
+    rgba(255,238,185,.26) 0%,
+    rgba(255,225,145,.13) 38%,
     transparent 72%);
   filter: blur(14px);
   opacity: 0; transition: opacity .65s ease;
@@ -44,38 +44,50 @@ body.has-lamp-auth {
   filter: blur(24px);
 }
 
-/* Focused downward spotlight - contained within ~460px around the lamp */
+/* Focused downward spotlight - FULL INTENSITY, same direction & same footprint */
 .lamp-light-cone {
   position: absolute; left: 50%; top: 282px;
   width: 340px; height: 370px;
   transform: translateX(-44%) scale(.96);
   background: linear-gradient(180deg,
-    rgba(255,238,180,.22) 0%,
-    rgba(255,226,145,.12) 35%,
-    rgba(255,214,120,.03) 70%,
+    rgba(255,246,205,.92) 0%,
+    rgba(255,235,170,.72) 28%,
+    rgba(255,222,135,.40) 58%,
+    rgba(255,210,115,.08) 84%,
     transparent 100%);
   clip-path: polygon(36% 0%, 64% 0%, 100% 100%, 0% 100%);
-  filter: blur(11px); opacity: 0;
+  filter: blur(8px); opacity: 0;
   transition: opacity .65s ease, transform .75s ease;
+}
+/* Bright inner beam inside the same cone - no extra spread */
+.lamp-light-cone::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg,
+    rgba(255,252,235,.95) 0%,
+    rgba(255,240,185,.68) 34%,
+    rgba(255,225,145,.22) 70%,
+    transparent 100%);
+  clip-path: polygon(42% 0%, 58% 0%, 82% 100%, 18% 100%);
+  filter: blur(6px);
 }
 .lamp-orb-glow {
   position: absolute; left: 50%; top: 228px;
   width: 240px; height: 195px; transform: translateX(-44%) scale(.92);
   border-radius: 50%;
   background: radial-gradient(circle at 50% 35%,
-    rgba(255,247,215,.32) 0%,
-    rgba(255,228,155,.16) 35%,
-    rgba(255,210,120,.05) 60%,
+    rgba(255,252,230,.95) 0%,
+    rgba(255,236,175,.62) 35%,
+    rgba(255,215,125,.18) 60%,
     transparent 78%);
-  filter: blur(14px); opacity: 0;
+  filter: blur(10px); opacity: 0;
   transition: opacity .65s ease, transform .75s ease;
 }
 .lamp-floor-pool {
   position: absolute; left: 50%; bottom: 88px;
   width: 240px; height: 52px; transform: translateX(-44%);
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(255,232,165,.18), transparent 72%);
-  filter: blur(12px); opacity: 0; transition: opacity .65s ease;
+  background: radial-gradient(ellipse at center, rgba(255,238,175,.55), transparent 72%);
+  filter: blur(10px); opacity: 0; transition: opacity .65s ease;
 }
 
 /* The whole lamp is the interactive control */
@@ -99,7 +111,9 @@ body.has-lamp-auth {
 body.has-lamp-auth.lamp-lit .lamp-inner-glow,
 body.has-lamp-auth.lamp-lit .lamp-rim-glow,
 body.has-lamp-auth.lamp-lit .lamp-shade-lit { opacity: 1; }
-body.has-lamp-auth.lamp-lit .lamp-shade { filter: brightness(1.08); }
+body.has-lamp-auth.lamp-lit .lamp-shade {
+  filter: brightness(1.32) drop-shadow(0 8px 22px rgba(255,226,155,.35));
+}
 body.has-lamp-auth.lamp-lit .lamp-light-cone { opacity: 1; transform: translateX(-44%) scale(1); }
 body.has-lamp-auth.lamp-lit .lamp-orb-glow { opacity: 1; transform: translateX(-44%) scale(1); }
 body.has-lamp-auth.lamp-lit .lamp-floor-pool { opacity: 1; }
