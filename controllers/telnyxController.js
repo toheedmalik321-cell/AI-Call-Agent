@@ -24,12 +24,14 @@ Important instructions:
 - Say a short greeting (1-2 sentences) as a helpful assistant, then ask one simple opening question.`;
 
 // While the agent is speaking, inbound audio must not be fed to STT: otherwise
-// its own TTS is transcribed as fake customer turns ("hello") and every new
-// reply cancels the previous speak via stop:"current".
+// its own TTS can be transcribed as fake customer turns on some setups.
 // Fallback only. The real end of speech comes from Telnyx's `call.speak.ended`
-// webhook (see clearSpeaking below), so this estimate stays intentionally short.
-const estimateSpeakMs = (text) =>
-    Math.min(12000, Math.max(2000, String(text || "").length * 50 + 500));
+// webhook (see clearSpeaking below), so keep this SHORT to avoid long dead-air
+// gaps after the agent finishes speaking.
+const estimateSpeakMs = (text) => {
+    const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
+    return Math.min(8000, Math.max(900, words * 320 + 350));
+};
 
 const markSpeaking = (ctx, text) => {
     if (ctx) ctx.speakingUntil = Date.now() + estimateSpeakMs(text);

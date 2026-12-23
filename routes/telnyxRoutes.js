@@ -331,14 +331,11 @@ const attachWebSocket = (server) => {
                         recordBytes += buf.length;
                     }
 
-                    // Ignore audio for STT while the agent is talking. Otherwise its
-                    // own TTS becomes fake "Customer: Hello" turns and each new reply
-                    // cuts off the previous one. (Recording capture above still runs.)
+                    // Pause STT turn detection while AI speaks (prevents self-interrupt
+                    // via stop:"current"). Keep turn state intact so the customer's next
+                    // words are captured immediately after speak.ended clears.
                     if (controller.isSpeaking(ctx) || controller.isEnded(ctx)) {
-                        chunks = [];
-                        lastVoiceAt = 0;
                         silenceStartedAt = 0;
-                        turnStartedAt = 0;
                         return;
                     }
 
