@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const Call = require("../models/call");
 const Agent = require("../models/agent");
 const { generateAIResponse, normalizeRole } = require("../services/aiService");
+const recordingService = require("../services/recordingService");
 
 // ===================================
 // Create AI Call
@@ -361,6 +362,8 @@ const deleteCall = async (req, res) => {
 
         }
 
+        await recordingService.deleteRecordingsForCalls([call._id], req.user.id).catch(() => {});
+
         res.status(200).json({
 
             success: true,
@@ -393,7 +396,10 @@ const deleteAllCalls = async (req, res) => {
 
     try {
 
+        const calls = await Call.find({ user: req.user.id }).select("_id").lean();
+        const ids = calls.map((c) => c._id);
         const result = await Call.deleteMany({ user: req.user.id });
+        await recordingService.deleteRecordingsForCalls(ids, req.user.id).catch(() => {});
 
         res.status(200).json({
 
@@ -421,6 +427,67 @@ const deleteAllCalls = async (req, res) => {
 
 };
 
+// ===================================
+// Stream Call Recording (authenticated)
+// ===================================
+
+const streamRecording = async (req, res) => {
+    try {
+        const call = await Call.findOne({
+            _id: req.params.id,
+            user: req.user.id
+        }).select("_id hasRecording recordingFormat").lean();
+
+        if (!call) {
+            return res.status(404).json({ success: false, message: "Call not found" });
+        }
+        if (!call.hasRecording) {
+            return res.status(404).json({ success: false, message: "No recording available for this call" });
+        }
+
+        const rec = await recordingService.getRecording({
+            callId: req.params.id,
+            userId: req.user.id
+        });
+        if (!rec || !rec.data) {
+            return res.status(404).json({ success: false, message: "Recording file not found" });
+        }
+
+        const data = Buffer.isBuffer(rec.data)
+            ? rec.data
+            : (rec.data.buffer ? Buffer.from(rec.data.buffer) : Buffer.from(rec.data));
+        const contentType = rec.contentType || "audio/mpeg";
+        const total = data.length;
+        const range = req.headers.range;
+
+        if (range) {
+            const m = /^bytes=(\d+)-(\d*)$/.exec(range);
+            if (m) {
+                const start = parseInt(m[1], 10);
+                const end = m[2] ? parseInt(m[2], 10) : total - 1;
+                if (start >= 0 && end < total && start <= end) {
+                    res.status(206);
+                    res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+                    res.setHeader("Accept-Ranges", "bytes");
+                    res.setHeader("Content-Length", end - start + 1);
+                    res.setHeader("Content-Type", contentType);
+                    res.setHeader("Cache-Control", "private, no-store");
+                    return res.end(data.slice(start, end + 1));
+                }
+            }
+        }
+
+        res.setHeader("Content-Type", contentType);
+        res.setHeader("Content-Length", total);
+        res.setHeader("Accept-Ranges", "bytes");
+        res.setHeader("Cache-Control", "private, no-store");
+        return res.end(data);
+    } catch (err) {
+        console.error("Stream recording error:", err.message);
+        return res.status(500).json({ success: false, message: "Unable to load recording" });
+    }
+};
+
 module.exports = {
 
     createCall,
@@ -433,6 +500,8 @@ module.exports = {
 
     deleteCall,
 
-    deleteAllCalls
+    deleteAllCalls,
+
+    streamRecording
 
 };

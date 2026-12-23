@@ -3,6 +3,7 @@ const Agent = require("../models/agent");
 const Call = require("../models/call");
 const { generateAIResponse, extractCallInsights, normalizeRole } = require("../services/aiService");
 const telnyx = require("../services/telnyxService");
+const recordingService = require("../services/recordingService");
 
 // ==========================================
 // Active call sessions (streamId -> context)
@@ -278,6 +279,10 @@ const webhook = async (req, res) => {
             // soon as it ends so the next customer question is captured at once.
             console.log("Telnyx speak ended:", evt.callControlId);
             clearSpeaking(evt.callControlId);
+        } else if (evt.eventType === "call.recording.saved") {
+            await onRecordingSaved(evt);
+        } else if (evt.eventType === "call.recording.error") {
+            console.error("Telnyx recording error:", evt.callControlId, evt.hangupCause || evt.ending || "");
         }
     } catch (err) {
         console.error("Telnyx webhook error:", err.message);
@@ -406,6 +411,18 @@ const onAnswered = async (evt) => {
             voice
         });
 
+        // Start Telnyx recording BEFORE media streaming. Telnyx rejects
+        // record_start with 90045 once media streaming is active on the call.
+        try {
+            await telnyx.startRecording(evt.callControlId, {
+                callId: call._id.toString(),
+                userId: agent.user.toString()
+            });
+            console.log("Telnyx recording started:", evt.callControlId);
+        } catch (recErr) {
+            console.error("Telnyx record_start failed (non-fatal):", recErr.message, recErr.code || "");
+        }
+
         // Speak the greeting, then open the media stream for STT. `voice` is
         // the agent's saved choice mapped to a valid Telnyx provider voice.
         markSpeaking(activeCalls.get(streamId), greeting);
@@ -506,6 +523,47 @@ const onHangup = async (evt, forcedFailure = false) => {
 
     } catch (err) {
         console.error("Telnyx onHangup error:", err.message);
+    }
+};
+
+const onRecordingSaved = async (evt) => {
+    try {
+        const url =
+            (evt.recordingUrls && (evt.recordingUrls.mp3 || evt.recordingUrls.wav)) ||
+            "";
+        if (!url) {
+            console.warn("Telnyx recording.saved missing URL:", evt.callControlId);
+            return;
+        }
+
+        // Resolve the owning call/user. Prefer client_state.callId (exact), then
+        // fall back to the Telnyx call-control id.
+        let call = null;
+        const stateCallId = evt.clientState && evt.clientState.callId;
+        if (stateCallId && mongoose.Types.ObjectId.isValid(stateCallId)) {
+            call = await Call.findById(stateCallId).select("_id user").lean();
+        }
+        if (!call && evt.callControlId) {
+            call = await Call.findOne({
+                provider: "telnyx",
+                telnyxCallControlId: evt.callControlId
+            }).sort({ answeredAt: -1, createdAt: -1 }).select("_id user").lean();
+        }
+        if (!call) {
+            console.warn("Telnyx recording.saved: no matching call:", evt.callControlId);
+            return;
+        }
+
+        await recordingService.downloadAndSaveRecording({
+            url,
+            callId: call._id.toString(),
+            userId: call.user.toString(),
+            format: evt.recordingFormat || (url.toLowerCase().includes(".mp3") ? "mp3" : "wav"),
+            recordingId: evt.recordingId || "",
+            source: "telnyx"
+        });
+    } catch (err) {
+        console.error("Telnyx recording save error:", err.message);
     }
 };
 

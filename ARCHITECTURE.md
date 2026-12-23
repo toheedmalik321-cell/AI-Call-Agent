@@ -146,8 +146,13 @@ call.hangup -> onHangup()
    • status -> "completed", duration recorded
 ```
 
-Recordings are intentionally disabled in the Telnyx outbound profile;
-call details therefore show transcript and summary, not audio playback.
+Telnyx call recording is started on `call.answered` (before media streaming,
+to avoid `record_start`/streaming conflict). When Telnyx sends
+`call.recording.saved`, the recording URL (valid for 10 minutes) is downloaded
+immediately and stored privately in MongoDB. Call Details plays it through the
+authenticated `GET /api/calls/:id/recording` endpoint (JWT `Authorization`
+header, never a query-string token). If Telnyx native recording is unavailable,
+the media-stream WebSocket keeps an inbound-audio WAV fallback.
 
 ---
 

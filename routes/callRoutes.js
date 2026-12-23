@@ -11,6 +11,7 @@ const {
   updateCall,
   deleteCall,
   deleteAllCalls,
+  streamRecording,
 } = require("../controllers/callController");
 
 // ================================
@@ -20,6 +21,8 @@ router.delete("/api/calls", auth, deleteAllCalls);
 router.post("/api/calls", auth, createCall);
 
 router.get("/api/calls", auth, getCalls);
+
+router.get("/api/calls/:id/recording", auth, validateObjectId(), streamRecording);
 
 router.get("/api/calls/:id", auth, validateObjectId(), getCallById);
 

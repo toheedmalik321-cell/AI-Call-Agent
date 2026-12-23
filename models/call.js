@@ -142,6 +142,38 @@ const callSchema = new mongoose.Schema(
         type: Date
     },
 
+    // Call recording stored privately in MongoDB (served only to the owner
+    // through /api/calls/:id/recording with a JWT Authorization header).
+    recordingId: {
+        type: String,
+        default: ""
+    },
+
+    recordingUrl: {
+        type: String,
+        default: ""
+    },
+
+    recordingFormat: {
+        type: String,
+        default: ""
+    },
+
+    recordingSource: {
+        type: String,
+        default: ""
+    },
+
+    telnyxRecordingId: {
+        type: String,
+        default: ""
+    },
+
+    hasRecording: {
+        type: Boolean,
+        default: false
+    },
+
     // Safe, non-sensitive diagnostics from the Telnyx media-stream socket.
     // Used only to confirm audio/STT flow when Render logs are unavailable.
     streamDebug: {

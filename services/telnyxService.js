@@ -74,7 +74,11 @@ const api = async (method, path, body) => {
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-        throw new Error((json && json.errors && json.errors[0] && json.errors[0].detail) || `Telnyx API ${res.status}`);
+        const first = json && json.errors && json.errors[0];
+        const err = new Error((first && first.detail) || `Telnyx API ${res.status}`);
+        if (first && first.code) err.code = String(first.code);
+        err.status = res.status;
+        throw err;
     }
     return json;
 };
@@ -255,6 +259,22 @@ const sendMediaStreamStart = async (callControlId, streamId, wsUrl) => {
     throw lastErr || new Error("streaming_start failed");
 };
 
+// Start native Telnyx call recording BEFORE streaming_start: Telnyx rejects
+// record_start with 90045 ("Media Streaming is used") if a stream is active.
+// `recording_track: "both"` captures both the customer and the AI voice.
+const startRecording = async (callControlId, state = {}) => {
+    const clientState = Buffer.from(JSON.stringify(state), "utf8").toString("base64");
+    const body = {
+        format: "mp3",
+        channels: "single",
+        recording_track: "both",
+        play_beep: false,
+        client_state: clientState,
+        command_id: "rec-" + callControlId
+    };
+    return api("POST", `/calls/${encodeURIComponent(callControlId)}/actions/record_start`, body);
+};
+
 const sendMediaStreamStop = (callControlId, streamId) => {
     return api("POST", `/calls/${callControlId}/actions/media_stream_stop`, {
         stream_id: streamId
@@ -381,6 +401,9 @@ const parseWebhook = (body) => {
     const from = payload.from || "";
     const hangupCause = payload.hangup_cause || payload.cause || "";
     const ending = payload.ending || "";
+    const recordingUrls = payload.recording_urls || payload.public_recording_urls || {};
+    const recordingId = payload.recording_id || "";
+    const recordingFormat = payload.format || "";
 
     // Call Control commands (answer/refer) may still send custom SIP headers.
     // Keep reading them for backward compatibility.
@@ -417,6 +440,9 @@ const parseWebhook = (body) => {
         from,
         hangupCause,
         ending,
+        recordingUrls,
+        recordingId,
+        recordingFormat,
         clientState,
         customHeaders
     };
@@ -435,6 +461,7 @@ module.exports = {
     resolveVoice,
     sendSpeak,
     sendHangup,
+    startRecording,
     sendMediaStreamStart,
     sendMediaStreamStop,
     buildWavBase64,

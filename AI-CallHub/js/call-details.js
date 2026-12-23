@@ -111,6 +111,33 @@ async function loadCall() {
         document.getElementById("transcript").innerText =
             call.transcript || "No Transcript";
 
+        // Call recording (authenticated fetch -> blob URL; JWT is never put in query string)
+        const recordingAudio = document.getElementById("recordingAudio");
+        const recordingStatus = document.getElementById("recordingStatus");
+        if (recordingAudio && recordingStatus) {
+            if (call.hasRecording) {
+                recordingStatus.textContent = "Loading recording...";
+                try {
+                    const recRes = await fetch("/api/calls/" + encodeURIComponent(call._id) + "/recording", {
+                        headers: { Authorization: "Bearer " + token }
+                    });
+                    if (!recRes.ok) throw new Error("Recording fetch failed");
+                    const blob = await recRes.blob();
+                    const url = URL.createObjectURL(blob);
+                    recordingAudio.src = url;
+                    recordingAudio.classList.remove("hidden");
+                    recordingStatus.textContent = "Full call recording (customer + AI).";
+                } catch (recErr) {
+                    console.error("Recording load error:", recErr);
+                    recordingStatus.textContent = "Recording could not be loaded. Please try again.";
+                }
+            } else {
+                recordingStatus.textContent = call.status === "completed"
+                    ? "No recording is available for this call."
+                    : "Recording will be available after the call completes.";
+            }
+        }
+
     }
 
     catch (err) {

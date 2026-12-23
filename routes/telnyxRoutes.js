@@ -9,6 +9,7 @@ const telnyxWebhook = require("../middlewares/telnyxWebhook");
 const controller = require("../controllers/telnyxController");
 const telnyx = require("../services/telnyxService");
 const Call = require("../models/call");
+const recordingService = require("../services/recordingService");
 
 // ==========================================
 // Routes
@@ -77,6 +78,11 @@ const attachWebSocket = (server) => {
         let voiceFrames = 0;
         let debug = [];
         const startedAt = Date.now();
+        // Fallback recording: capture inbound (customer) PCM so we still have
+        // audio if Telnyx native recording is unavailable. Capped to stay safe.
+        const recordChunks = [];
+        let recordBytes = 0;
+        const RECORD_MAX = 12 * 1024 * 1024;
 
         const dbg = (msg) => {
             const line = "+" + (Date.now() - startedAt) + "ms " + String(msg);
@@ -297,17 +303,6 @@ const attachWebSocket = (server) => {
                     (event.audio && event.audio.payload) ||
                     event.payload;
                 if (typeof payload === "string" && payload && ctx) {
-                    // Ignore audio while the agent is talking. Otherwise its own
-                    // TTS becomes fake "Customer: Hello" turns and each new reply
-                    // cuts off the previous one.
-                    if (controller.isSpeaking(ctx) || controller.isEnded(ctx)) {
-                        chunks = [];
-                        lastVoiceAt = 0;
-                        silenceStartedAt = 0;
-                        turnStartedAt = 0;
-                        return;
-                    }
-
                     let buf = Buffer.from(payload, "base64");
                     if (mediaFrames === 0) {
                         const asPcm = rms16(buf);
@@ -330,6 +325,23 @@ const attachWebSocket = (server) => {
                     if (mediaFrames <= 2) {
                         dbg("frame " + mediaFrames + " track=" + String((event.media && event.media.track) || "") + " rms=" + Math.round(rms16(buf)));
                     }
+                    // Keep a local copy for fallback recording (inbound/customer audio).
+                    if (recordBytes < RECORD_MAX) {
+                        recordChunks.push(Buffer.from(buf));
+                        recordBytes += buf.length;
+                    }
+
+                    // Ignore audio for STT while the agent is talking. Otherwise its
+                    // own TTS becomes fake "Customer: Hello" turns and each new reply
+                    // cuts off the previous one. (Recording capture above still runs.)
+                    if (controller.isSpeaking(ctx) || controller.isEnded(ctx)) {
+                        chunks = [];
+                        lastVoiceAt = 0;
+                        silenceStartedAt = 0;
+                        turnStartedAt = 0;
+                        return;
+                    }
+
                     const mediaObj = event.media || event.audio || {};
                     const seq = Number(mediaObj.sequence_number != null ? mediaObj.sequence_number : (event.sequence_number != null ? event.sequence_number : 0)) || 0;
                     const ts = Number(mediaObj.timestamp != null ? mediaObj.timestamp : (event.timestamp != null ? event.timestamp : 0)) || 0;
@@ -391,8 +403,32 @@ const attachWebSocket = (server) => {
             console.log("Telnyx media-stream socket closed", code, "stream=", streamId || "");
             dbg("socket closed code=" + code + " frames=" + mediaFrames);
             await flushTurn("close").catch(() => {});
+
+            // Fallback: if Telnyx native recording never arrived, save the
+            // inbound (customer) audio we captured from the media stream.
+            try {
+                if (ctx && ctx.callId && ctx.userId && recordChunks.length) {
+                    const call = await Call.findById(ctx.callId).select("hasRecording").lean();
+                    if (call && !call.hasRecording) {
+                        const wavBase64 = telnyx.buildWavBase64(recordChunks);
+                        await recordingService.saveRecordingBuffer({
+                            callId: ctx.callId,
+                            userId: ctx.userId,
+                            buffer: Buffer.from(wavBase64, "base64"),
+                            format: "wav",
+                            source: "media-stream-fallback"
+                        });
+                        dbg("fallback recording saved");
+                    }
+                }
+            } catch (recErr) {
+                console.error("Fallback recording save error:", recErr.message);
+                dbg("fallback recording error: " + recErr.message);
+            }
+
             await persistDebug();
             chunks = [];
+            recordChunks.length = 0;
             ended = true;
         });
     });
