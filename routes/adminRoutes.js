@@ -13,8 +13,9 @@ const {
 } = require("../controllers/adminController");
 const { updateUser, deleteUser } = require("../controllers/userController");
 
-// Every endpoint below requires a verified admin JWT from the database.
-router.use(auth, adminOnly);
+// Only /api/admin/* is admin-gated; other routers (e.g. /api/logs) remain
+// available to their own scoped users.
+router.use("/api/admin", auth, adminOnly);
 
 router.get("/api/admin/overview", getOverview);
 router.get("/api/admin/users", getUsers);

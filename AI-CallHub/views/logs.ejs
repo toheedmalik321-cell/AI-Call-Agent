@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AI CallHub activity log: call delivery failures, billing, recordings, sign-ins and admin actions.">
+    <meta name="theme-color" content="#04070c">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Activity Log — AI CallHub</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/dashboard-polish.css">
+    <link rel="stylesheet" href="/css/app-premium.css?v=2">
+    <link rel="icon" href="/assets/favicon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: "Inter", sans-serif;
+            letter-spacing: -0.01em;
+            background:
+                radial-gradient(circle at 15% 10%, rgba(13,148,136,.12), transparent 28%),
+                radial-gradient(circle at 85% 85%, rgba(16,185,129,.10), transparent 30%),
+                #070b17;
+        }
+        .glass {
+            background: rgba(15, 23, 42, .62);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, .07);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, .14);
+        }
+        .logs-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+        .logs-table th {
+            text-align: left; padding: .75rem 1rem; color: #94a3b8;
+            font-size: .70rem; font-weight: 700; letter-spacing: .08em;
+            text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,.08);
+            white-space: nowrap;
+        }
+        .logs-table td {
+            padding: .85rem 1rem; border-bottom: 1px solid rgba(255,255,255,.05);
+            vertical-align: top;
+        }
+        .logs-table tr:last-child td { border-bottom: 0; }
+        .logs-table tbody tr:hover { background: rgba(255,255,255,.025); }
+        .log-chip {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 9px; border-radius: 999px;
+            font-size: .70rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: .04em;
+            border: 1px solid rgba(255,255,255,.10);
+            background: rgba(255,255,255,.05);
+            color: #cbd5e1;
+        }
+        .log-chip--info { color: #5eead4; background: rgba(20,184,166,.12); border-color: rgba(20,184,166,.28); }
+        .log-chip--warn { color: #fcd34d; background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.28); }
+        .log-chip--error { color: #fca5a5; background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.28); }
+        .logs-input, .logs-select {
+            background: rgba(2,6,23,.75);
+            border: 1px solid rgba(255,255,255,.12);
+            color: #e2e8f0; border-radius: 10px;
+            padding: 9px 13px; font-size: .84rem; outline: none;
+        }
+        .logs-input:focus, .logs-select:focus { border-color: rgba(45,212,191,.5); }
+        .logs-btn {
+            padding: 8px 14px; border-radius: 10px; font-size: .80rem; font-weight: 600;
+            border: 1px solid rgba(255,255,255,.12);
+            background: rgba(255,255,255,.05); color: #cbd5e1;
+            cursor: pointer; transition: all .2s ease; white-space: nowrap;
+        }
+        .logs-btn:hover { background: rgba(255,255,255,.10); color: #fff; }
+        .logs-btn:disabled { opacity: .45; cursor: not-allowed; }
+        .logs-btn--teal { color: #5eead4; border-color: rgba(20,184,166,.30); background: rgba(20,184,166,.12); }
+        .logs-btn--danger { color: #fca5a5; border-color: rgba(239,68,68,.25); background: rgba(239,68,68,.10); }
+        .logs-details summary { cursor: pointer; color: #5eead4; font-size: .75rem; font-weight: 600; list-style: none; }
+        .logs-details summary::-webkit-details-marker { display: none; }
+        .logs-details pre {
+            margin-top: 8px; padding: 10px 12px; border-radius: 10px;
+            background: rgba(2,6,23,.85); border: 1px solid rgba(255,255,255,.08);
+            color: #cbd5e1; font-size: .72rem; white-space: pre-wrap;
+            word-break: break-word; max-width: 380px;
+        }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-thumb { background: rgba(148,163,184,.22); border-radius: 999px; }
+        @media (max-width: 768px) { main { padding: 1.25rem; } }
+    </style>
+</head>
+
+<body class="text-white min-h-screen">
+
+<div class="app-aurora" aria-hidden="true">
+    <div class="app-aurora__blob app-aurora__blob--1"></div>
+    <div class="app-aurora__blob app-aurora__blob--2"></div>
+</div>
+<svg class="app-grain" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+    <filter id="appGrain"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/></filter>
+    <rect width="100%" height="100%" filter="url(#appGrain)"/>
+</svg>
+
+<div class="flex flex-col lg:flex-row min-h-screen">
+
+    <%- include("components/app-sidebar", { active: "logs" }) %>
+
+    <main class="flex-1 p-6 md:p-8 overflow-y-auto">
+
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-7">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">Activity Log</h1>
+                <p class="text-slate-400 mt-2">
+                    Exact time and reason for call delivery failures, billing, recordings, sign-ins and admin changes
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button id="refreshBtn" type="button" class="logs-btn logs-btn--teal">Refresh</button>
+                <button id="pruneBtn" type="button" class="logs-btn logs-btn--danger hidden">Prune Old Logs</button>
+            </div>
+        </div>
+
+        <!-- SUMMARY -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-7">
+            <div class="glass rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Matching Events</p>
+                <div id="summaryTotal" class="text-3xl font-bold mt-2">--</div>
+            </div>
+            <div class="glass rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Info</p>
+                <div id="summaryInfo" class="text-3xl font-bold text-teal-300 mt-2">--</div>
+            </div>
+            <div class="glass rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Warnings</p>
+                <div id="summaryWarn" class="text-3xl font-bold text-amber-300 mt-2">--</div>
+            </div>
+            <div class="glass rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Errors</p>
+                <div id="summaryError" class="text-3xl font-bold text-rose-300 mt-2">--</div>
+            </div>
+        </div>
+
+        <!-- FILTERS -->
+        <div class="glass rounded-2xl p-4 mb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+                <input id="logSearch" type="search" placeholder="Search message or action..."
+                       class="logs-input w-full sm:w-64" aria-label="Search activity logs">
+                <select id="levelFilter" class="logs-select" aria-label="Filter by level">
+                    <option value="">All levels</option>
+                    <option value="error">Errors</option>
+                    <option value="warn">Warnings</option>
+                    <option value="info">Info</option>
+                </select>
+                <select id="categoryFilter" class="logs-select" aria-label="Filter by category">
+                    <option value="">All categories</option>
+                    <option value="call">Calls</option>
+                    <option value="webhook">Webhooks</option>
+                    <option value="billing">Billing</option>
+                    <option value="recording">Recordings</option>
+                    <option value="auth">Authentication</option>
+                    <option value="admin">Admin</option>
+                    <option value="system">System</option>
+                </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <select id="scopeFilter" class="logs-select hidden" aria-label="Log scope">
+                    <option value="all">All accounts (Admin)</option>
+                    <option value="mine">My account only</option>
+                </select>
+                <label class="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+                    <input id="autoRefresh" type="checkbox" checked class="accent-teal-400">
+                    Live refresh
+                </label>
+            </div>
+        </div>
+
+        <!-- TABLE -->
+        <section class="glass rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="logs-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Level</th>
+                            <th>Category</th>
+                            <th>Action</th>
+                            <th>What Happened</th>
+                            <th id="accountHeader" class="hidden">Account</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsBody">
+                        <tr><td colspan="7" class="text-center text-slate-500 py-10">Loading activity logs...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex items-center justify-between gap-3 p-4 border-t border-white/10">
+                <p id="logsCount" class="text-xs text-slate-500">--</p>
+                <button id="loadMoreBtn" type="button" class="logs-btn hidden">Load More</button>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<script src="/js/toast.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/logs.js?v=1"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@ const { generateAIResponse, extractCallInsights, normalizeRole } = require("../s
 const telnyx = require("../services/telnyxService");
 const recordingService = require("../services/recordingService");
 const usageService = require("../services/usageService");
+const audit = require("../services/auditService");
 
 // ==========================================
 // Active call sessions (streamId -> context)
@@ -192,6 +193,20 @@ const startCall = async (req, res) => {
         // Enforce the plan's monthly call-minute allowance before dialing.
         const quota = await usageService.checkCallQuota(req.user.id);
         if (!quota.allowed) {
+            audit.logEvent({
+                user: req.user.id,
+                category: "billing",
+                action: "MINUTE_LIMIT_REACHED",
+                level: "warn",
+                message: "Outbound call blocked: monthly call-minute allowance exhausted",
+                details: {
+                    to,
+                    plan: quota.usage.plan,
+                    usedMinutes: quota.usage.usedMinutes,
+                    limitMinutes: quota.usage.limitMinutes
+                },
+                ip: audit.getClientIp(req)
+            });
             return res.status(402).json({
                 success: false,
                 code: "MINUTE_LIMIT_REACHED",
@@ -234,6 +249,17 @@ const startCall = async (req, res) => {
             console.error("Telnyx attempt record error:", dbErr.message);
         }
 
+        audit.logEvent({
+            user: req.user.id,
+            call: callId || null,
+            category: "call",
+            action: "CALL_STARTED",
+            level: "info",
+            message: "Outbound AI call initiated to " + to,
+            details: { to, callControlId, agentRole, agentVoice },
+            ip: audit.getClientIp(req)
+        });
+
         return res.json({
             success: true,
             message: "Calling " + to,
@@ -262,6 +288,15 @@ const startCall = async (req, res) => {
         } catch (_) {
             // Diagnostics must never mask the original API error.
         }
+        audit.logEvent({
+            user: req.user.id,
+            category: "call",
+            action: "CALL_START_ERROR",
+            level: "error",
+            message: "Telnyx could not place the outbound call: " + reason,
+            details: { to, error: err.message || "Unknown error" },
+            ip: audit.getClientIp(req)
+        });
         return res.status(500).json({ success: false, message: reason });
     }
 };
@@ -274,8 +309,9 @@ const webhook = async (req, res) => {
     // Always ack immediately; heavy work runs async
     res.status(200).json({});
 
+    let evt = null;
     try {
-        const evt = telnyx.parseWebhook(req.body);
+        evt = telnyx.parseWebhook(req.body);
         console.log("Telnyx event:", evt.eventType, evt.callControlId);
 
         if (!evt.callControlId) return;
@@ -297,9 +333,27 @@ const webhook = async (req, res) => {
             await onRecordingSaved(evt);
         } else if (evt.eventType === "call.recording.error") {
             console.error("Telnyx recording error:", evt.callControlId, evt.hangupCause || evt.ending || "");
+            audit.logEvent({
+                category: "recording",
+                action: "RECORDING_ERROR",
+                level: "error",
+                message: "Telnyx reported a recording error",
+                details: {
+                    callControlId: evt.callControlId,
+                    hangupCause: evt.hangupCause || "",
+                    ending: evt.ending || ""
+                }
+            });
         }
     } catch (err) {
         console.error("Telnyx webhook error:", err.message);
+        audit.logEvent({
+            category: "webhook",
+            action: "WEBHOOK_PROCESSING_ERROR",
+            level: "error",
+            message: "Telnyx webhook processing failed: " + err.message,
+            details: { eventType: evt && evt.eventType, callControlId: evt && evt.callControlId }
+        });
     }
 };
 
@@ -397,6 +451,16 @@ const onAnswered = async (evt) => {
         }
         if (!call) return;
 
+        audit.logEvent({
+            user: call.user.toString(),
+            call: call._id,
+            category: "call",
+            action: "CALL_ANSWERED",
+            level: "info",
+            message: "Call answered; AI agent joined the conversation",
+            details: { callControlId: evt.callControlId, role, voice, agentId }
+        });
+
         const greeting = await generateAIResponse(
             START_PROMPT,
             role,
@@ -435,6 +499,15 @@ const onAnswered = async (evt) => {
             console.log("Telnyx recording started:", evt.callControlId);
         } catch (recErr) {
             console.error("Telnyx record_start failed (non-fatal):", recErr.message, recErr.code || "");
+            audit.logEvent({
+                user: agent.user.toString(),
+                call: call._id,
+                category: "recording",
+                action: "RECORDING_START_FAILED",
+                level: "warn",
+                message: "Telnyx could not start native recording: " + recErr.message,
+                details: { callControlId: evt.callControlId, code: recErr.code || "" }
+            });
         }
 
         // Speak the greeting, then open the media stream for STT. `voice` is
@@ -500,6 +573,19 @@ const onHangup = async (evt, forcedFailure = false) => {
                     endedAt,
                     duration
                 });
+                audit.logEvent({
+                    user: userId,
+                    category: "webhook",
+                    action: "UNMATCHED_CALL_HANGUP",
+                    level: "warn",
+                    message: "Telnyx hangup event had no outbound attempt record",
+                    details: {
+                        callControlId: evt.callControlId,
+                        eventType: evt.eventType,
+                        hangupCause: evt.hangupCause || "",
+                        reason: reason || ""
+                    }
+                });
             }
             return;
         }
@@ -529,6 +615,25 @@ const onHangup = async (evt, forcedFailure = false) => {
             billedSeconds
         });
 
+        audit.logEvent({
+            user: call.user.toString(),
+            call: call._id,
+            category: "call",
+            action: failed ? "CALL_DELIVERY_FAILED" : "CALL_COMPLETED",
+            level: failed ? (forcedFailure ? "error" : "warn") : "info",
+            message: failed
+                ? ("Call did not reach a person: " + (reason || "Unknown delivery failure"))
+                : "AI call completed with " + billedSeconds + " answered seconds",
+            details: {
+                phoneNumber: call.phoneNumber,
+                eventType: evt.eventType,
+                hangupCause: evt.hangupCause || "",
+                failureReason: failed ? (reason || "") : "",
+                duration,
+                billedSeconds
+            }
+        });
+
         if (billedSeconds > 0) {
             await usageService.recordCompletedCall({
                 userId: call.user.toString(),
@@ -536,6 +641,24 @@ const onHangup = async (evt, forcedFailure = false) => {
                 seconds: billedSeconds
             }).catch((usageErr) => {
                 console.error("Usage billing error:", usageErr.message);
+                audit.logEvent({
+                    user: call.user.toString(),
+                    call: call._id,
+                    category: "billing",
+                    action: "USAGE_BILLING_ERROR",
+                    level: "error",
+                    message: "Could not record answered call minutes: " + usageErr.message,
+                    details: { billedSeconds }
+                });
+            });
+            audit.logEvent({
+                user: call.user.toString(),
+                call: call._id,
+                category: "billing",
+                action: "USAGE_BILLED",
+                level: "info",
+                message: "Billed " + billedSeconds + " answered seconds to monthly allowance",
+                details: { billedSeconds }
             });
         }
 
@@ -560,6 +683,13 @@ const onRecordingSaved = async (evt) => {
             "";
         if (!url) {
             console.warn("Telnyx recording.saved missing URL:", evt.callControlId);
+            audit.logEvent({
+                category: "recording",
+                action: "RECORDING_URL_MISSING",
+                level: "warn",
+                message: "Telnyx recording.saved event did not include a download URL",
+                details: { callControlId: evt.callControlId }
+            });
             return;
         }
 
@@ -578,19 +708,44 @@ const onRecordingSaved = async (evt) => {
         }
         if (!call) {
             console.warn("Telnyx recording.saved: no matching call:", evt.callControlId);
+            audit.logEvent({
+                category: "recording",
+                action: "RECORDING_CALL_UNMATCHED",
+                level: "warn",
+                message: "Telnyx recording arrived but no matching call was found",
+                details: { callControlId: evt.callControlId }
+            });
             return;
         }
 
+        const format = evt.recordingFormat || (url.toLowerCase().includes(".mp3") ? "mp3" : "wav");
         await recordingService.downloadAndSaveRecording({
             url,
             callId: call._id.toString(),
             userId: call.user.toString(),
-            format: evt.recordingFormat || (url.toLowerCase().includes(".mp3") ? "mp3" : "wav"),
+            format,
             recordingId: evt.recordingId || "",
             source: "telnyx"
         });
+
+        audit.logEvent({
+            user: call.user.toString(),
+            call: call._id,
+            category: "recording",
+            action: "RECORDING_SAVED",
+            level: "info",
+            message: "Telnyx native recording saved privately to the account",
+            details: { format, source: "telnyx", callControlId: evt.callControlId }
+        });
     } catch (err) {
         console.error("Telnyx recording save error:", err.message);
+        audit.logEvent({
+            category: "recording",
+            action: "RECORDING_SAVE_ERROR",
+            level: "error",
+            message: "Could not save Telnyx recording: " + err.message,
+            details: { callControlId: evt && evt.callControlId }
+        });
     }
 };
 

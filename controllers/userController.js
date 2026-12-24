@@ -12,6 +12,7 @@ const Chat = require("../models/chat");
 const ChatSession = require("../models/chatSession");
 const Call = require("../models/call");
 const Usage = require("../models/usage");
+const audit = require("../services/auditService");
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const RESET_TTL_MS = 15 * 60 * 1000; // 15 minutes
@@ -201,6 +202,15 @@ const login = async (req, res) => {
       : false;
 
     if (!user || !isMatch) {
+      audit.logEvent({
+        user: user ? user._id : null,
+        category: "auth",
+        action: "AUTH_LOGIN_FAILED",
+        level: "warn",
+        message: "Failed sign-in attempt",
+        details: { email: typeof email === "string" ? email.trim().toLowerCase() : "" },
+        ip: audit.getClientIp(req)
+      });
       return res.status(401).json({
         success: false,
         message: "Invalid email or password",
@@ -209,6 +219,14 @@ const login = async (req, res) => {
 
     // Only reveal "verify your email" after the password was proven correct.
     if (!user.isVerified) {
+      audit.logEvent({
+        user: user._id,
+        category: "auth",
+        action: "AUTH_LOGIN_UNVERIFIED",
+        level: "info",
+        message: "Sign-in blocked pending email verification",
+        ip: audit.getClientIp(req)
+      });
       return res.status(403).json({
         success: false,
         message: "Please verify your email first.",
@@ -216,6 +234,14 @@ const login = async (req, res) => {
     }
 
     if (user.isSuspended) {
+      audit.logEvent({
+        user: user._id,
+        category: "auth",
+        action: "AUTH_LOGIN_SUSPENDED",
+        level: "warn",
+        message: "Sign-in blocked because the account is suspended",
+        ip: audit.getClientIp(req)
+      });
       return res.status(403).json({
         success: false,
         message: "This account has been suspended. Contact support.",
@@ -233,6 +259,15 @@ const login = async (req, res) => {
       secure: process.env.NODE_ENV === "production",
       maxAge: 2 * 24 * 60 * 60 * 1000,
       path: "/",
+    });
+
+    audit.logEvent({
+      user: user._id,
+      category: "auth",
+      action: "AUTH_LOGIN",
+      level: "info",
+      message: "User signed in",
+      ip: audit.getClientIp(req)
     });
 
     return res.status(200).json({
@@ -428,6 +463,13 @@ const updateUser = async (req, res) => {
     } = req.body;
 
     const actingOnSelf = String(user._id) === String(req.user && req.user.id);
+    const before = {
+      isVerified: Boolean(user.isVerified),
+      isSuspended: Boolean(user.isSuspended),
+      isAdmin: Boolean(user.isAdmin),
+      plan: user.plan,
+      subscriptionStatus: user.subscriptionStatus,
+    };
 
     if (typeof name === "string" && name.trim().length >= 2) {
       user.name = name.trim().slice(0, 80);
@@ -487,6 +529,50 @@ const updateUser = async (req, res) => {
 
     await user.save();
 
+    const changes = Object.keys(before).filter((k) => before[k] !== user[k]);
+    const baseLog = {
+      user: req.user && req.user.id,
+      targetUser: user._id,
+      category: "admin",
+      ip: audit.getClientIp(req),
+      details: { targetEmail: user.email, changes }
+    };
+    audit.logEvent({
+      ...baseLog,
+      action: "ADMIN_USER_UPDATED",
+      level: "info",
+      message: "Admin updated account " + user.email + (changes.length ? " (" + changes.join(", ") + ")" : ""),
+    });
+    if (before.plan !== user.plan) {
+      audit.logEvent({
+        ...baseLog,
+        action: "ADMIN_PLAN_CHANGED",
+        level: "info",
+        message: "Plan for " + user.email + " changed from " + before.plan + " to " + user.plan,
+        details: { targetEmail: user.email, from: before.plan, to: user.plan }
+      });
+    }
+    if (before.isSuspended !== Boolean(user.isSuspended)) {
+      audit.logEvent({
+        ...baseLog,
+        action: user.isSuspended ? "ADMIN_USER_SUSPENDED" : "ADMIN_USER_ACTIVATED",
+        level: user.isSuspended ? "warn" : "info",
+        message: user.isSuspended
+          ? "Admin suspended account " + user.email
+          : "Admin reactivated account " + user.email,
+        details: { targetEmail: user.email }
+      });
+    }
+    if (before.isAdmin !== Boolean(user.isAdmin)) {
+      audit.logEvent({
+        ...baseLog,
+        action: "ADMIN_ROLE_CHANGED",
+        level: "warn",
+        message: "Admin " + (user.isAdmin ? "granted" : "revoked") + " admin access for " + user.email,
+        details: { targetEmail: user.email, isAdmin: Boolean(user.isAdmin) }
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: "User updated successfully",
@@ -526,6 +612,17 @@ const deleteUser = async (req, res) => {
         message: "User not found",
       });
     }
+
+    audit.logEvent({
+      user: req.user.id,
+      targetUser: user._id,
+      category: "admin",
+      action: "ADMIN_USER_DELETED",
+      level: "warn",
+      message: "Admin permanently deleted account " + user.email + " and its associated data",
+      details: { targetEmail: user.email, plan: user.plan },
+      ip: audit.getClientIp(req)
+    });
 
     // Remove the user's uploaded knowledge files from disk before dropping the
     // database records, otherwise the files stay behind forever.
@@ -613,6 +710,14 @@ const resendVerificationEmail = async (req, res) => {
 // ===============================
 const logout = (req, res) => {
   res.clearCookie("ai_callhub_session", { path: "/" });
+  audit.logEvent({
+    user: req.user && req.user.id ? req.user.id : null,
+    category: "auth",
+    action: "AUTH_LOGOUT",
+    level: "info",
+    message: "User signed out",
+    ip: audit.getClientIp(req)
+  });
   return res.status(200).json({ success: true, message: "Logged out" });
 };
 

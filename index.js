@@ -35,6 +35,7 @@ const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const telnyxWebRoutes = require("./routes/telnyxRoutes");
 const asteriskRoutes = require("./routes/asteriskRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const logRoutes = require("./routes/logRoutes");
 
 const User = require("./models/user");
 const auth = require("./middlewares/auth");
@@ -297,6 +298,10 @@ app.get("/admin", auth, adminPageGuard, (req, res) => {
     res.render("admin");
 });
 
+app.get("/logs", (req, res) => {
+    res.render("logs");
+});
+
 // ---------- Agents ----------
 
 app.get("/agents", (req, res) => {
@@ -400,6 +405,7 @@ app.get("/robots.txt", (req, res) => {
         "Disallow: /register\n" +
         "Disallow: /dashboard\n" +
         "Disallow: /admin\n" +
+        "Disallow: /logs\n" +
         "Disallow: /agents\n" +
         "Disallow: /chat\n" +
         "Disallow: /calls\n" +
@@ -502,6 +508,7 @@ app.use("/", subscriptionRoutes);
 app.use("/", telnyxWebRoutes.router);
 app.use("/", asteriskRoutes);
 app.use("/", adminRoutes);
+app.use("/", logRoutes);
 // ==============================
 // 404 - Not Found
 // ==============================

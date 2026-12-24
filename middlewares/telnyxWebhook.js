@@ -15,6 +15,7 @@
 // =============================================================================
 
 const crypto = require("crypto");
+const audit = require("../services/auditService");
 
 const MAX_SKEW_SECONDS = 5 * 60;
 
@@ -33,8 +34,17 @@ const toPublicKey = (base64Key) => {
     });
 };
 
-const reject = (res, message, status = 403) =>
-    res.status(status).type("text/plain").send(message);
+const reject = (req, res, message, status = 403, action = "WEBHOOK_REJECTED") => {
+    audit.logEvent({
+        category: "webhook",
+        action,
+        level: "warn",
+        message: "Telnyx webhook rejected: " + message,
+        details: { status, reason: message },
+        ip: audit.getClientIp(req)
+    });
+    return res.status(status).type("text/plain").send(message);
+};
 
 module.exports = function telnyxWebhook(req, res, next) {
     const publicKeyB64 = process.env.TELNYX_PUBLIC_KEY;
@@ -51,7 +61,7 @@ module.exports = function telnyxWebhook(req, res, next) {
             process.env.NODE_ENV === "production" ||
             (telnyxConfigured && !insecureOptIn)
         ) {
-            return reject(res, "Telnyx webhook key not configured", 503);
+            return reject(req, res, "Telnyx webhook key not configured", 503, "WEBHOOK_KEY_MISSING");
         }
         console.warn(
             "[telnyxWebhook] TELNYX_PUBLIC_KEY missing; skipping signature check (dev only)"
@@ -63,25 +73,25 @@ module.exports = function telnyxWebhook(req, res, next) {
     const timestamp = req.headers["telnyx-timestamp"];
 
     if (!signature || typeof signature !== "string") {
-        return reject(res, "Missing Telnyx signature");
+        return reject(req, res, "Missing Telnyx signature", 403, "WEBHOOK_SIGNATURE_MISSING");
     }
     if (!timestamp || typeof timestamp !== "string") {
-        return reject(res, "Missing Telnyx timestamp");
+        return reject(req, res, "Missing Telnyx timestamp", 403, "WEBHOOK_TIMESTAMP_MISSING");
     }
 
     // Reject stale/future timestamps (replay protection)
     const ts = Number(timestamp);
     if (!Number.isFinite(ts)) {
-        return reject(res, "Invalid Telnyx timestamp");
+        return reject(req, res, "Invalid Telnyx timestamp", 403, "WEBHOOK_TIMESTAMP_INVALID");
     }
     const skew = Math.abs(Math.floor(Date.now() / 1000) - ts);
     if (skew > MAX_SKEW_SECONDS) {
-        return reject(res, "Stale Telnyx webhook");
+        return reject(req, res, "Stale Telnyx webhook", 403, "WEBHOOK_STALE");
     }
 
     const rawBody = req.rawBody;
     if (!rawBody || !Buffer.isBuffer(rawBody)) {
-        return reject(res, "Raw body unavailable for verification");
+        return reject(req, res, "Raw body unavailable for verification", 403, "WEBHOOK_RAW_BODY_MISSING");
     }
 
     const signedPayload = Buffer.concat([
@@ -93,7 +103,7 @@ module.exports = function telnyxWebhook(req, res, next) {
     try {
         signatureBuf = Buffer.from(signature, "base64");
     } catch (_) {
-        return reject(res, "Invalid Telnyx signature encoding");
+        return reject(req, res, "Invalid Telnyx signature encoding", 403, "WEBHOOK_SIGNATURE_INVALID");
     }
 
     let ok = false;
@@ -106,7 +116,7 @@ module.exports = function telnyxWebhook(req, res, next) {
     }
 
     if (!ok) {
-        return reject(res, "Invalid Telnyx signature");
+        return reject(req, res, "Invalid Telnyx signature", 403, "WEBHOOK_SIGNATURE_INVALID");
     }
 
     return next();
