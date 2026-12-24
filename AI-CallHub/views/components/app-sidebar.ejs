@@ -8,6 +8,14 @@ const appNav = [
     { key: "plans", href: "/plans", label: "Plans", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l2.9 5.88 6.1.89-4.5 4.38 1.06 6.18L12 16.9 6.44 19.33 7.5 13.15 3 8.77l6.1-.89L12 2z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>' },
     { key: "profile", href: "/profile", label: "Profile", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 21a8 8 0 00-16 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.7"/></svg>' }
 ];
+if (typeof isAdmin !== "undefined" && isAdmin) {
+    appNav.splice(6, 0, {
+        key: "admin",
+        href: "/admin",
+        label: "Admin",
+        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2l8 4v5c0 5.2-3.4 9.7-8 11-4.6-1.3-8-5.8-8-11V6l8-4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    });
+}
 %>
 
 <style>

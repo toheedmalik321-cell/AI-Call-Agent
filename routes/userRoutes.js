@@ -22,7 +22,8 @@ const {
   updateUser,
   deleteUser,
   verifyEmail,
-  resendVerificationEmail
+  resendVerificationEmail,
+  logout
 } = require("../controllers/userController");
 
 
@@ -53,7 +54,9 @@ router.get("/reset-password/:token", (req, res) => {
 });
 router.get("/verify-email/:token", verifyEmail);
 
-// Admin-only user management (no frontend depends on these yet)
+router.post("/api/logout", logout);
+
+// Admin-only user management (also used by /admin UI via /api/admin/*)
 router.get("/users", auth, adminOnly, getUsers);
 router.get("/users/:id", auth, adminOnly, validateObjectId(), getUserById);
 router.put("/users/:id", auth, adminOnly, validateObjectId(), updateUser);

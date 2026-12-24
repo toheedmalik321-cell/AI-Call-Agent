@@ -11,20 +11,30 @@ const User = require("../models/user");
 //      client or a stale token payload.
 // =============================================================================
 
+// Parse a single cookie value without adding a dependency. The session cookie
+// is HttpOnly + SameSite=Lax and is accepted ONLY on safe GET/HEAD requests so
+// state-changing endpoints still require an explicit Bearer Authorization header.
+const getCookieToken = (req) => {
+    const header = req.headers && req.headers.cookie;
+    if (!header || (req.method !== "GET" && req.method !== "HEAD")) return "";
+    for (const part of header.split(";")) {
+        const idx = part.indexOf("=");
+        if (idx < 0) continue;
+        if (part.slice(0, idx).trim() === "ai_callhub_session") {
+            return decodeURIComponent(part.slice(idx + 1).trim());
+        }
+    }
+    return "";
+};
+
 const auth = async (req, res, next) => {
     try {
         const authHeader = req.header("Authorization");
-
-        if (!authHeader) {
-            return res.status(401).json({
-                success: false,
-                message: "Authentication required"
-            });
-        }
-
-        const token = authHeader.startsWith("Bearer ")
-            ? authHeader.slice(7).trim()
-            : authHeader.trim();
+        const token = authHeader
+            ? (authHeader.startsWith("Bearer ")
+                ? authHeader.slice(7).trim()
+                : authHeader.trim())
+            : getCookieToken(req);
 
         if (!token) {
             return res.status(401).json({
@@ -38,13 +48,20 @@ const auth = async (req, res, next) => {
         });
 
         const user = await User.findById(decoded.id).select(
-            "_id tokenVersion isAdmin plan"
+            "_id tokenVersion isAdmin plan isSuspended"
         );
 
         if (!user) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid or expired session"
+            });
+        }
+
+        if (user.isSuspended) {
+            return res.status(403).json({
+                success: false,
+                message: "This account has been suspended. Contact support."
             });
         }
 

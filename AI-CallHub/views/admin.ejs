@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AI CallHub administration console: users, plans, call delivery health and recording audit.">
+    <meta name="theme-color" content="#04070c">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Admin Console — AI CallHub</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/dashboard-polish.css">
+    <link rel="stylesheet" href="/css/app-premium.css?v=2">
+    <link rel="icon" href="/assets/favicon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: "Inter", sans-serif;
+            letter-spacing: -0.01em;
+            background:
+                radial-gradient(circle at 15% 10%, rgba(13, 148, 136, .12), transparent 28%),
+                radial-gradient(circle at 85% 85%, rgba(16, 185, 129, .10), transparent 30%),
+                #070b17;
+        }
+        .glass {
+            background: rgba(15, 23, 42, .62);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, .07);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, .14);
+        }
+        .stat-card { position: relative; overflow: hidden; transition: all .3s ease; }
+        .stat-card::before {
+            content: "";
+            position: absolute; inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,.04), transparent 60%);
+            pointer-events: none;
+        }
+        .stat-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(45,212,191,.25);
+            box-shadow: 0 20px 45px rgba(0,0,0,.22);
+        }
+        .admin-tab {
+            color: #94a3b8;
+            border: 1px solid transparent;
+            transition: all .2s ease;
+        }
+        .admin-tab:hover { color: #99f6e4; background: rgba(20,184,166,.08); }
+        .admin-tab--active {
+            color: #5eead4;
+            background: rgba(20,184,166,.14);
+            border-color: rgba(20,184,166,.30);
+        }
+        .admin-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+        .admin-table th {
+            text-align: left;
+            padding: .75rem 1rem;
+            color: #94a3b8;
+            font-size: .72rem;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            border-bottom: 1px solid rgba(255,255,255,.08);
+            white-space: nowrap;
+        }
+        .admin-table td {
+            padding: .9rem 1rem;
+            border-bottom: 1px solid rgba(255,255,255,.05);
+            vertical-align: middle;
+        }
+        .admin-table tr:last-child td { border-bottom: 0; }
+        .admin-table tbody tr:hover { background: rgba(255,255,255,.025); }
+        .admin-chip {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 10px; border-radius: 999px;
+            font-size: .72rem; font-weight: 600;
+            border: 1px solid rgba(255,255,255,.10);
+            background: rgba(255,255,255,.05);
+            color: #cbd5e1;
+        }
+        .admin-chip--ok { color: #6ee7b7; background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.28); }
+        .admin-chip--warn { color: #fcd34d; background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.28); }
+        .admin-chip--bad { color: #fca5a5; background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.28); }
+        .admin-chip--teal { color: #5eead4; background: rgba(20,184,166,.12); border-color: rgba(20,184,166,.28); }
+        .admin-btn {
+            padding: 5px 10px; border-radius: 8px; font-size: .75rem; font-weight: 600;
+            border: 1px solid rgba(255,255,255,.12);
+            background: rgba(255,255,255,.05);
+            color: #cbd5e1;
+            cursor: pointer; transition: all .2s ease;
+            white-space: nowrap;
+        }
+        .admin-btn:hover { background: rgba(255,255,255,.10); color: #fff; }
+        .admin-btn:disabled { opacity: .45; cursor: not-allowed; }
+        .admin-btn--danger { color: #fca5a5; border-color: rgba(239,68,68,.25); background: rgba(239,68,68,.10); }
+        .admin-btn--danger:hover { background: rgba(239,68,68,.20); color: #fff; }
+        .admin-btn--teal { color: #5eead4; border-color: rgba(20,184,166,.30); background: rgba(20,184,166,.12); }
+        .admin-select {
+            background: rgba(2,6,23,.75);
+            border: 1px solid rgba(255,255,255,.12);
+            color: #e2e8f0;
+            border-radius: 8px;
+            padding: 5px 8px;
+            font-size: .75rem;
+            outline: none;
+        }
+        .admin-select:focus { border-color: rgba(45,212,191,.5); }
+        .admin-input {
+            background: rgba(2,6,23,.75);
+            border: 1px solid rgba(255,255,255,.12);
+            color: #e2e8f0;
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-size: .85rem;
+            outline: none;
+        }
+        .admin-input:focus { border-color: rgba(45,212,191,.5); box-shadow: 0 0 0 3px rgba(20,184,166,.10); }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148,163,184,.22); border-radius: 999px; }
+        @media (max-width: 768px) {
+            main { padding: 1.25rem; }
+        }
+    </style>
+</head>
+
+<body class="text-white min-h-screen">
+
+<div class="app-aurora" aria-hidden="true">
+    <div class="app-aurora__blob app-aurora__blob--1"></div>
+    <div class="app-aurora__blob app-aurora__blob--2"></div>
+</div>
+<svg class="app-grain" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+    <filter id="appGrain"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/></filter>
+    <rect width="100%" height="100%" filter="url(#appGrain)"/>
+</svg>
+
+<div class="flex flex-col lg:flex-row min-h-screen">
+
+    <%- include("components/app-sidebar", { active: "admin" }) %>
+
+    <main class="flex-1 p-6 md:p-8 overflow-y-auto">
+
+        <!-- HEADER -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+            <div>
+                <div class="flex items-center gap-3">
+                    <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">Admin Console</h1>
+                    <span class="admin-chip admin-chip--teal">Restricted</span>
+                </div>
+                <p class="text-slate-400 mt-2 flex items-center gap-2">
+                    <span class="w-2 h-2 bg-teal-400 rounded-full animate-pulse"></span>
+                    Platform-wide users, deliveries, call minutes and recording audit
+                </p>
+            </div>
+            <button id="refreshBtn" type="button" class="admin-btn admin-btn--teal px-4 py-2.5 text-sm">
+                Refresh Data
+            </button>
+        </div>
+
+        <!-- PLATFORM STATS -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="glass stat-card rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Total Users</p>
+                <div id="statUsers" class="text-3xl font-bold mt-2">--</div>
+                <p id="statNewUsers" class="text-xs text-slate-500 mt-1">--</p>
+            </div>
+            <div class="glass stat-card rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Verified Accounts</p>
+                <div id="statVerified" class="text-3xl font-bold text-teal-300 mt-2">--</div>
+                <p id="statSuspended" class="text-xs text-slate-500 mt-1">--</p>
+            </div>
+            <div class="glass stat-card rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Total Calls</p>
+                <div id="statCalls" class="text-3xl font-bold text-emerald-300 mt-2">--</div>
+                <p id="statCalls30d" class="text-xs text-slate-500 mt-1">--</p>
+            </div>
+            <div class="glass stat-card rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Failed Deliveries</p>
+                <div id="statFailed" class="text-3xl font-bold text-rose-300 mt-2">--</div>
+                <p id="statActiveCalls" class="text-xs text-slate-500 mt-1">--</p>
+            </div>
+            <div class="glass stat-card rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Billed Call Minutes</p>
+                <div id="statMinutes" class="text-3xl font-bold text-teal-300 mt-2">--</div>
+                <p id="statPeriodMinutes" class="text-xs text-slate-500 mt-1">--</p>
+            </div>
+            <div class="glass stat-card rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Confirmed Orders</p>
+                <div id="statOrders" class="text-3xl font-bold text-green-400 mt-2">--</div>
+                <p class="text-xs text-slate-500 mt-1">From AI call insights</p>
+            </div>
+            <div class="glass stat-card rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Stored Recordings</p>
+                <div id="statRecordings" class="text-3xl font-bold text-sky-300 mt-2">--</div>
+                <p id="statRecordingSources" class="text-xs text-slate-500 mt-1">--</p>
+            </div>
+            <div class="glass stat-card rounded-2xl p-5">
+                <p class="text-slate-400 text-sm">Plan Breakdown</p>
+                <div id="statPlans" class="text-sm font-semibold mt-3 space-y-1.5 text-slate-300">--</div>
+            </div>
+        </div>
+
+        <!-- TABS -->
+        <div class="flex flex-wrap gap-2 mb-5">
+            <button type="button" class="admin-tab admin-tab--active px-4 py-2.5 rounded-xl text-sm font-semibold" data-tab="users">Users</button>
+            <button type="button" class="admin-tab px-4 py-2.5 rounded-xl text-sm font-semibold" data-tab="failures">Failed Deliveries</button>
+            <button type="button" class="admin-tab px-4 py-2.5 rounded-xl text-sm font-semibold" data-tab="recordings">Recording Audit</button>
+        </div>
+
+        <!-- USERS TAB -->
+        <section id="tab-users" class="glass rounded-2xl overflow-hidden">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-5 border-b border-white/10">
+                <div>
+                    <h2 class="text-base font-semibold">User Management</h2>
+                    <p id="usersCountText" class="text-xs text-slate-500 mt-0.5">Loading accounts...</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <input id="userSearch" type="search" placeholder="Search name, email, phone..."
+                           class="admin-input w-full md:w-64" aria-label="Search users">
+                    <select id="planFilter" class="admin-select" aria-label="Filter by plan">
+                        <option value="">All plans</option>
+                        <option value="free">Free</option>
+                        <option value="pro">Pro</option>
+                        <option value="enterprise">Enterprise</option>
+                    </select>
+                    <select id="statusFilter" class="admin-select" aria-label="Filter by status">
+                        <option value="">All statuses</option>
+                        <option value="active">Active</option>
+                        <option value="suspended">Suspended</option>
+                        <option value="verified">Verified</option>
+                        <option value="unverified">Unverified</option>
+                    </select>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Plan</th>
+                            <th>Status</th>
+                            <th>Calls</th>
+                            <th>Minutes</th>
+                            <th>Orders / Rec.</th>
+                            <th>Joined</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersBody">
+                        <tr><td colspan="8" class="text-center text-slate-500 py-8">Loading users...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- FAILURES TAB -->
+        <section id="tab-failures" class="glass rounded-2xl overflow-hidden hidden">
+            <div class="p-5 border-b border-white/10">
+                <h2 class="text-base font-semibold">Failed Call Deliveries</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Latest Telnyx delivery failures with exact reason and hangup cause</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Account</th>
+                            <th>Destination</th>
+                            <th>Failure Reason</th>
+                            <th>Hangup Cause</th>
+                            <th>Last Event</th>
+                        </tr>
+                    </thead>
+                    <tbody id="failuresBody">
+                        <tr><td colspan="6" class="text-center text-slate-500 py-8">Loading failures...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- RECORDINGS TAB -->
+        <section id="tab-recordings" class="glass rounded-2xl overflow-hidden hidden">
+            <div class="p-5 border-b border-white/10">
+                <h2 class="text-base font-semibold">Recording Audit</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Metadata only — private audio is served exclusively to the call owner</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Account</th>
+                            <th>Destination</th>
+                            <th>Source</th>
+                            <th>Format</th>
+                            <th>Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recordingsBody">
+                        <tr><td colspan="6" class="text-center text-slate-500 py-8">Loading recordings...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<script src="/js/toast.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/admin.js?v=1"></script>
+</body>
+</html>

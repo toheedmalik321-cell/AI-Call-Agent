@@ -13,6 +13,7 @@ if (
 }
 
 const express = require("express");
+const jwt = require("jsonwebtoken");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
@@ -33,6 +34,7 @@ const profileRoutes = require("./routes/profileRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const telnyxWebRoutes = require("./routes/telnyxRoutes");
 const asteriskRoutes = require("./routes/asteriskRoutes");
+const adminRoutes = require("./routes/adminRoutes");
 
 const User = require("./models/user");
 const auth = require("./middlewares/auth");
@@ -239,6 +241,42 @@ app.get("/health", (req, res) => {
 // EJS Pages
 // ==============================
 
+// Show the Admin sidebar entry only when the browser presents a valid admin
+// session cookie. Actual authorization is always enforced server-side by the
+// auth + adminOnly middleware on /api/admin/* and the /admin page route.
+app.use((req, res, next) => {
+    res.locals.isAdmin = false;
+    const cookieHeader = req.headers && req.headers.cookie;
+    if (!cookieHeader) return next();
+    for (const part of cookieHeader.split(";")) {
+        const idx = part.indexOf("=");
+        if (idx < 0) continue;
+        if (part.slice(0, idx).trim() !== "ai_callhub_session") continue;
+        try {
+            const decoded = jwt.verify(
+                decodeURIComponent(part.slice(idx + 1).trim()),
+                process.env.JWT_SECRET,
+                { algorithms: ["HS256"] }
+            );
+            res.locals.isAdmin = Boolean(decoded && decoded.isAdmin === true);
+        } catch (err) {
+            res.locals.isAdmin = false;
+        }
+        break;
+    }
+    next();
+});
+
+// Current JWT payload only carries id/tokenVersion, so confirm isAdmin on the
+// /admin page route via the full auth middleware (database-backed).
+const adminPageGuard = (req, res, next) => {
+    if (!req.user || !req.user.isAdmin) {
+        return res.redirect("/dashboard");
+    }
+    res.locals.isAdmin = true;
+    next();
+};
+
 app.get("/", (req, res) => {
     res.render("index");
 });
@@ -253,6 +291,10 @@ app.get("/register", (req, res) => {
 
 app.get("/dashboard", (req, res) => {
     res.render("dashboard");
+});
+
+app.get("/admin", auth, adminPageGuard, (req, res) => {
+    res.render("admin");
 });
 
 // ---------- Agents ----------
@@ -357,6 +399,7 @@ app.get("/robots.txt", (req, res) => {
         "Disallow: /login\n" +
         "Disallow: /register\n" +
         "Disallow: /dashboard\n" +
+        "Disallow: /admin\n" +
         "Disallow: /agents\n" +
         "Disallow: /chat\n" +
         "Disallow: /calls\n" +
@@ -458,6 +501,7 @@ app.use("/", profileRoutes);
 app.use("/", subscriptionRoutes);
 app.use("/", telnyxWebRoutes.router);
 app.use("/", asteriskRoutes);
+app.use("/", adminRoutes);
 // ==============================
 // 404 - Not Found
 // ==============================

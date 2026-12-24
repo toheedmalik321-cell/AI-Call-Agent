@@ -11,6 +11,7 @@ const Knowledge = require("../models/knowledge");
 const Chat = require("../models/chat");
 const ChatSession = require("../models/chatSession");
 const Call = require("../models/call");
+const Usage = require("../models/usage");
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const RESET_TTL_MS = 15 * 60 * 1000; // 15 minutes
@@ -63,6 +64,9 @@ const signToken = (user) =>
     {
       id: user._id,
       tokenVersion: user.tokenVersion || 0,
+      // Used only for showing the Admin nav link; API authorization always
+      // reloads isAdmin from the database in middlewares/auth.js.
+      isAdmin: Boolean(user.isAdmin),
     },
     process.env.JWT_SECRET,
     { expiresIn: "2d", algorithm: "HS256" }
@@ -211,7 +215,25 @@ const login = async (req, res) => {
       });
     }
 
+    if (user.isSuspended) {
+      return res.status(403).json({
+        success: false,
+        message: "This account has been suspended. Contact support.",
+      });
+    }
+
     const token = signToken(user);
+
+    // HttpOnly session cookie lets browser page navigations (e.g. /admin) be
+    // guarded server-side while JS keeps using the Bearer token for API calls.
+    // Auth middleware only honours this cookie on GET/HEAD requests.
+    res.cookie("ai_callhub_session", token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 2 * 24 * 60 * 60 * 1000,
+      path: "/",
+    });
 
     return res.status(200).json({
       success: true,
@@ -393,7 +415,19 @@ const updateUser = async (req, res) => {
       });
     }
 
-    const { name, email, phone, company, isAdmin, isVerified } = req.body;
+    const {
+      name,
+      email,
+      phone,
+      company,
+      isAdmin,
+      isVerified,
+      isSuspended,
+      plan,
+      subscriptionStatus,
+    } = req.body;
+
+    const actingOnSelf = String(user._id) === String(req.user && req.user.id);
 
     if (typeof name === "string" && name.trim().length >= 2) {
       user.name = name.trim().slice(0, 80);
@@ -421,8 +455,35 @@ const updateUser = async (req, res) => {
 
     if (typeof phone === "string") user.phone = phone.trim().slice(0, 30);
     if (typeof company === "string") user.company = company.trim().slice(0, 120);
+    // Prevent an admin from locking themselves out or demoting themselves.
+    if (actingOnSelf && isAdmin === false) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot remove your own admin access",
+      });
+    }
+    if (actingOnSelf && isSuspended === true) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot suspend your own account",
+      });
+    }
+
     if (typeof isAdmin === "boolean") user.isAdmin = isAdmin;
     if (typeof isVerified === "boolean") user.isVerified = isVerified;
+    if (typeof isSuspended === "boolean") user.isSuspended = isSuspended;
+
+    if (typeof plan === "string" && ["free", "pro", "enterprise"].includes(plan)) {
+      user.plan = plan;
+    }
+    if (
+      typeof subscriptionStatus === "string" &&
+      ["none", "trialing", "active", "past_due", "canceled", "unpaid", "incomplete"].includes(
+        subscriptionStatus
+      )
+    ) {
+      user.subscriptionStatus = subscriptionStatus;
+    }
 
     await user.save();
 
@@ -435,6 +496,9 @@ const updateUser = async (req, res) => {
         email: user.email,
         isAdmin: user.isAdmin,
         isVerified: user.isVerified,
+        isSuspended: Boolean(user.isSuspended),
+        plan: user.plan,
+        subscriptionStatus: user.subscriptionStatus,
       },
     });
   } catch (err) {
@@ -476,6 +540,7 @@ const deleteUser = async (req, res) => {
       Chat.deleteMany({ user: user._id }),
       ChatSession.deleteMany({ user: user._id }),
       Call.deleteMany({ user: user._id }),
+      Usage.deleteMany({ user: user._id }),
       ...knowledgeDocs.map((doc) => removeUploadedFile(doc.filePath)),
     ]);
 
@@ -543,9 +608,18 @@ const resendVerificationEmail = async (req, res) => {
   }
 };
 
+// ===============================
+// Logout (clears the HttpOnly page session cookie)
+// ===============================
+const logout = (req, res) => {
+  res.clearCookie("ai_callhub_session", { path: "/" });
+  return res.status(200).json({ success: true, message: "Logged out" });
+};
+
 module.exports = {
   register,
   login,
+  logout,
   forgotPassword,
   resetPassword,
   verifyEmail,

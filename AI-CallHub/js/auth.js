@@ -81,22 +81,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     }
 
-    logoutBtn?.addEventListener("click", () => {
-
+    const doLogout = (destination) => {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
+        fetch("/api/logout", { method: "POST" }).catch(() => {});
+        window.location = destination;
+    };
 
-        window.location = "/";
-
-    });
-
-    mobileLogoutBtn?.addEventListener("click", () => {
-
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-
-        window.location = "/";
-
-    });
+    logoutBtn?.addEventListener("click", () => doLogout("/"));
+    mobileLogoutBtn?.addEventListener("click", () => doLogout("/"));
 
 });

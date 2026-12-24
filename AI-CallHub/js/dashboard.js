@@ -826,7 +826,7 @@ function showToast(message, type = "success") {
 document.getElementById("logoutBtn").addEventListener("click", () => {
 
     localStorage.removeItem("token");
-
+    fetch("/api/logout", { method: "POST" }).catch(() => {});
     window.location = "/login";
 
 });

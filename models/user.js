@@ -64,6 +64,13 @@ const userSchema = new mongoose.Schema(
     default: false
     },
 
+    // Admin-controlled enforcement flag: suspended accounts cannot sign in
+    // or use existing sessions until reactivated.
+    isSuspended: {
+    type: Boolean,
+    default: false
+    },
+
     verificationToken: {
     type: String,
     default: ""
