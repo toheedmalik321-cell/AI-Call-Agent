@@ -518,9 +518,9 @@ async function loadCallAgents() {
             const option = document.createElement("option");
             option.value = agent._id;
             const role = agent.role || "receptionist";
-            const voice = agent.voice === "man" || agent.voice === "male"
-                ? "Male"
-                : "Female";
+            const voice = ["nolan", "graham", "kurt", "man", "male"].includes(
+                String(agent.voice || "").toLowerCase()
+            ) ? "Male · Soft & Likable" : "Female · Soft & Likable";
             option.textContent = `${agent.companyName || "AI Agent"} · ${role} · ${voice}`;
             select.appendChild(option);
 

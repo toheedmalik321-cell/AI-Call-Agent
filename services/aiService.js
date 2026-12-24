@@ -22,14 +22,45 @@ const getGeminiClient = (usage = "chat") => {
 };
 
 // Phone replies need low latency; chat keeps the standard model.
-const generateGemini = async (ai, models, contents) => {
+// `thinkingBudget: 0` disables Gemini 2.5 Flash's internal reasoning pass,
+// cutting response latency substantially for short conversational turns.
+const generateGemini = async (ai, models, contents, options = {}) => {
   let lastError = null;
   for (const model of models) {
+    const request = { model, contents };
+    if (options.fast && /gemini-2\.5-flash/i.test(model)) {
+      request.config = { thinkingConfig: { thinkingBudget: 0 } };
+    }
     try {
-      return await ai.models.generateContent({ model, contents });
+      const run = () => ai.models.generateContent(request);
+      return options.timeoutMs
+        ? await Promise.race([
+            run(),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error("gemini reply timed out")), options.timeoutMs)
+            )
+          ])
+        : await run();
     } catch (err) {
       lastError = err;
       console.warn("[ai] model", model, "failed:", err.message);
+      // If a fast-model option was rejected by the API, retry without it once.
+      if (request.config) {
+        try {
+          const plain = { model, contents };
+          return options.timeoutMs
+            ? await Promise.race([
+                ai.models.generateContent(plain),
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error("gemini reply timed out")), options.timeoutMs)
+                )
+              ])
+            : await ai.models.generateContent(plain);
+        } catch (retryErr) {
+          lastError = retryErr;
+          console.warn("[ai] model", model, "retry failed:", retryErr.message);
+        }
+      }
     }
   }
   throw lastError || new Error("No Gemini model available");
@@ -41,7 +72,11 @@ const createOpenAIClient = (usage = "chat") => {
       ? (process.env.OPENAI_CALL_API_KEY || process.env.OPENAI_API_KEY)
       : process.env.OPENAI_API_KEY;
   return key
-    ? new OpenAI({ apiKey: key, timeout: 20000, maxRetries: 1 })
+    ? new OpenAI({
+        apiKey: key,
+        timeout: usage === "call" ? 6000 : 20000,
+        maxRetries: usage === "call" ? 0 : 1
+      })
     : null;
 };
 
@@ -565,69 +600,146 @@ Reply with ONLY the words the AI should say, with no extra notes or explanation.
 `;
 
     // ===============================
-    // Try Gemini First
+    // Live calls: fastest provider wins
+    // Gemini starts immediately; OpenAI joins after 1.2s only if Gemini is
+    // still thinking. A hard 4.5s cap per provider prevents the old sequential
+    // 10+ second stall when a provider is slow. Chat keeps Gemini-first.
     // ===============================
 
-    if (ai) {
+    if (usage === "call" && (ai || openaiClient)) {
 
-      try {
+      let resolved = false;
+      const tasks = [];
 
-        const response = await generateGemini(
-          ai,
-          usage === "call"
-            ? ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
-            : ["gemini-2.5-flash"],
-          fullPrompt
+      const settle = (text, provider) => {
+        const clean = String(text || "").trim();
+        if (!clean || resolved) return "";
+        resolved = true;
+        console.log("[ai] call reply via " + provider);
+        return clean;
+      };
+
+      if (ai) {
+        tasks.push(
+          generateGemini(
+            ai,
+            ["gemini-2.5-flash"],
+            fullPrompt,
+            { fast: true, timeoutMs: 4500 }
+          )
+            .then((response) =>
+              settle(response?.candidates?.[0]?.content?.parts?.[0]?.text, "Gemini")
+            )
+            .catch((err) => {
+              console.warn("[ai] call Gemini failed:", err.message);
+              return "";
+            })
         );
+      }
 
-        const text =
-          response.candidates?.[0]?.content?.parts?.[0]?.text ||
-          "Sorry, I couldn't generate a response.";
+      if (openaiClient) {
+        tasks.push(
+          new Promise((resolve) => setTimeout(resolve, ai ? 1200 : 0))
+            .then(() => {
+              if (resolved) return "";
+              return Promise.race([
+                openaiClient.chat.completions.create({
+                  model: "gpt-4.1-mini",
+                  messages: [{ role: "user", content: fullPrompt }]
+                }),
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error("openai reply timed out")), 4500)
+                )
+              ]);
+            })
+            .then((response) =>
+              settle(response?.choices?.[0]?.message?.content, "OpenAI")
+            )
+            .catch((err) => {
+              console.warn("[ai] call OpenAI failed:", err.message);
+              return "";
+            })
+        );
+      }
 
-        return text;
+      const fastest = await new Promise((resolve) => {
+        let pending = tasks.length;
+        tasks.forEach((task) =>
+          task.then((text) => {
+            if (text) resolve(text);
+            if (--pending === 0) resolve("");
+          })
+        );
+      });
 
-      } catch (geminiError) {
+      if (fastest) return fastest;
 
-        console.error("[ai] Gemini failed:", geminiError.message);
+    } else {
+
+      // ===============================
+      // Try Gemini First (chat)
+      // ===============================
+
+      if (ai) {
+
+        try {
+
+          const response = await generateGemini(
+            ai,
+            ["gemini-2.5-flash"],
+            fullPrompt
+          );
+
+          const text =
+            response.candidates?.[0]?.content?.parts?.[0]?.text ||
+            "Sorry, I couldn't generate a response.";
+
+          return text;
+
+        } catch (geminiError) {
+
+          console.error("[ai] Gemini failed:", geminiError.message);
+
+        }
 
       }
 
-    }
+      // ===============================
+      // OpenAI Fallback (chat)
+      // ===============================
 
-    // ===============================
-    // OpenAI Fallback
-    // ===============================
+      if (openaiClient) {
 
-    if (openaiClient) {
+        try {
 
-      try {
+          const openAIResponse = await openaiClient.chat.completions.create({
 
-        const openAIResponse = await openaiClient.chat.completions.create({
+            model: "gpt-4.1-mini",
 
-          model: "gpt-4.1-mini",
+            messages: [
+              {
+                role: "system",
+                content: systemPrompt
+              },
+              {
+                role: "user",
+                content: userMessage
+              }
+            ]
 
-          messages: [
-            {
-              role: "system",
-              content: systemPrompt
-            },
-            {
-              role: "user",
-              content: userMessage
-            }
-          ]
+          });
 
-        });
+          const openAIText =
+            openAIResponse.choices?.[0]?.message?.content ||
+            "Sorry, I couldn't generate a response.";
 
-        const openAIText =
-          openAIResponse.choices?.[0]?.message?.content ||
-          "Sorry, I couldn't generate a response.";
+          return openAIText;
 
-        return openAIText;
+        } catch (openAIError) {
 
-      } catch (openAIError) {
+          console.error("[ai] OpenAI failed:", openAIError.message);
 
-        console.error("[ai] OpenAI failed:", openAIError.message);
+        }
 
       }
 

@@ -244,10 +244,41 @@ const makeActiveKnowledge = async (req, res) => {
   }
 };
 
+// ==============================
+// Deactivate Knowledge
+// ==============================
+
+const makeInactiveKnowledge = async (req, res) => {
+  try {
+    const knowledge = await Knowledge.findOne({
+      _id: req.params.id,
+      user: req.user.id,
+    });
+
+    if (!knowledge) {
+      return res.status(404).json({
+        success: false,
+        message: "Knowledge not found",
+      });
+    }
+
+    knowledge.isActive = false;
+    await knowledge.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Knowledge Deactivated Successfully!",
+    });
+  } catch (err) {
+    return safeError(res, err, "makeInactiveKnowledge");
+  }
+};
+
 module.exports = {
   uploadKnowledge,
   getKnowledge,
   getKnowledgeById,
   deleteKnowledge,
   makeActiveKnowledge,
+  makeInactiveKnowledge,
 };

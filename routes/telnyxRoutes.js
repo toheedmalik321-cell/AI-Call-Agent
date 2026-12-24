@@ -192,7 +192,14 @@ const attachWebSocket = (server) => {
             const ordered = chunks.slice().sort(
                 (a, b) => (a.seq - b.seq) || (a.ts - b.ts)
             );
-            const pcm = ordered.map((f) => f.buf);
+            // Drop long trailing silence (keep <= 200ms) so STT processes only
+            // the customer's actual speech instead of up to 9s of line hiss.
+            let lastVoiced = -1;
+            for (let i = ordered.length - 1; i >= 0; i--) {
+                if (rms16(ordered[i].buf) > 420) { lastVoiced = i; break; }
+            }
+            const trimmed = lastVoiced >= 0 ? ordered.slice(0, Math.min(ordered.length, lastVoiced + 11)) : ordered;
+            const pcm = trimmed.map((f) => f.buf);
             chunks = [];
             silenceStartedAt = 0;
             turnStartedAt = 0;
@@ -368,14 +375,17 @@ const attachWebSocket = (server) => {
 
                     // Short, time-based cap. The old byte cap was ~24s for 8-bit
                     // G.711 and made Gemini hallucinate from long silent buffers.
-                    if (turnStartedAt && now - turnStartedAt > 8000) {
+                    if (turnStartedAt && now - turnStartedAt > 6000) {
                         await flushTurn("max-duration");
                         return;
                     }
 
-                    // 700ms lets the customer pause mid-sentence without being cut.
+                    // 350ms endpointing: a natural conversational pause. Combined
+                    // with fast STT + low-latency Kokoro TTS this keeps the reply
+                    // gap around ~2s instead of ~6s. VAD stop events still flush
+                    // sooner when Telnyx reports an exact speech end.
                     const silenceMs = silenceStartedAt ? (now - silenceStartedAt) : 0;
-                    if (chunks.length >= 4 && voiceFrames >= 4 && lastVoiceAt && silenceMs > 700) {
+                    if (chunks.length >= 4 && voiceFrames >= 4 && lastVoiceAt && silenceMs > 350) {
                         await flushTurn("silence");
                     }
                 }

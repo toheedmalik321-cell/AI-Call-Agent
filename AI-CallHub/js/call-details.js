@@ -61,14 +61,18 @@ async function loadCall() {
         // Show the voice actually used on the call, not just the agent's
         // current setting. Labels keep the page readable.
         const voiceLabels = {
-            "Telnyx.NaturalHD.astra": "Natural Female (default)",
-            "AWS.Polly.Joanna-Neural": "Natural Female",
-            "AWS.Polly.Matthew-Neural": "Male Voice",
-            alice: "Natural Female",
-            woman: "Female Voice",
-            female: "Female Voice",
-            man: "Male Voice",
-            male: "Male Voice"
+            "Telnyx.KokoroTTS.af": "Allie · Kokoro Female (Soft & Likable)",
+            "Telnyx.KokoroTTS.am": "Nolan · Kokoro Male (Soft & Likable)",
+            alice: "Allie · Soft & Likable Female",
+            cindy: "Cindy · Soft & Likable Female",
+            quinn: "Quinn · Soft & Likable Female",
+            nolan: "Nolan · Soft & Likable Male",
+            graham: "Graham · Soft & Likable Male",
+            kurt: "Kurt · Soft & Likable Male",
+            woman: "Allie · Soft & Likable Female",
+            female: "Allie · Soft & Likable Female",
+            man: "Nolan · Soft & Likable Male",
+            male: "Nolan · Soft & Likable Male"
         };
         document.getElementById("agentVoice").innerText =
             voiceLabels[call.agentVoice] ||

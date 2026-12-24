@@ -9,7 +9,8 @@ const {
     getKnowledge,
     getKnowledgeById,
     deleteKnowledge,
-    makeActiveKnowledge
+    makeActiveKnowledge,
+    makeInactiveKnowledge
 } = require("../controllers/knowledgeController");
 
 // Upload PDF
@@ -25,4 +26,6 @@ router.get("/api/knowledge/:id", auth, validateObjectId(), getKnowledgeById);
 router.delete("/api/knowledge/:id", auth, validateObjectId(), deleteKnowledge);
 // Make Active PDF
 router.put("/api/knowledge/:id/active", auth, validateObjectId(), makeActiveKnowledge);
+// Make Inactive PDF
+router.put("/api/knowledge/:id/inactive", auth, validateObjectId(), makeInactiveKnowledge);
 module.exports = router;

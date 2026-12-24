@@ -32,7 +32,10 @@ Important instructions:
 // gaps after the agent finishes speaking.
 const estimateSpeakMs = (text) => {
     const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
-    return Math.min(8000, Math.max(900, words * 320 + 350));
+    // Fallback only when `call.speak.ended` is delayed. ~280ms/word matches
+    // natural pacing without cutting off the end of a sentence or leaving
+    // seconds of dead air afterwards.
+    return Math.min(7000, Math.max(700, words * 280 + 300));
 };
 
 const markSpeaking = (ctx, text) => {
@@ -512,9 +515,13 @@ const onAnswered = async (evt) => {
 
         // Speak the greeting, then open the media stream for STT. `voice` is
         // the agent's saved choice mapped to a valid Telnyx provider voice.
-        markSpeaking(activeCalls.get(streamId), greeting);
+        const greetingCtx = activeCalls.get(streamId);
+        if (greetingCtx) greetingCtx.speakingUntil = Date.now() + 5000;
         try {
             await telnyx.sendSpeak(evt.callControlId, greeting, voice);
+            // Start the fallback timer when TTS actually begins, not before the
+            // HTTP call, so we never mute the customer's reply too early.
+            markSpeaking(greetingCtx, greeting);
         } catch (speakErr) {
             const streamCtx = activeCalls.get(streamId);
             if (streamCtx) streamCtx.speakingUntil = 0;
@@ -816,7 +823,7 @@ const processTurn = async (text, ctx) => {
             const aiReply = await generateAIResponse(
                 text, role, userId, null, previousTranscript, "call", agentId
             );
-            console.log("Telnyx AI timing:", { callId, aiMs: Date.now() - aiStartedAt });
+            const aiMs = Date.now() - aiStartedAt;
 
             const updatedTranscript = previousTranscript + `\n\nCustomer:\n${text}\n\nAI:\n${aiReply}\n\n`;
             const duration = Math.round((Date.now() - new Date(call.startedAt).getTime()) / 1000);
@@ -828,13 +835,21 @@ const processTurn = async (text, ctx) => {
                 duration
             });
 
-            markSpeaking(ctx, aiReply);
+            // Mute inbound echo while the TTS request is in flight, then start
+            // the accurate fallback timer once Telnyx has accepted the audio.
+            ctx.speakingUntil = Date.now() + 5000;
+            const speakStartedAt = Date.now();
             try {
                 await telnyx.sendSpeak(callControlId, aiReply, voice);
+                markSpeaking(ctx, aiReply);
             } catch (speakErr) {
                 ctx.speakingUntil = 0;
                 throw speakErr;
             }
+            console.log("Telnyx AI timing:", {
+                callId, aiMs, speakApiMs: Date.now() - speakStartedAt,
+                totalTurnMs: Date.now() - aiStartedAt, voice
+            });
         }
 
     } catch (err) {

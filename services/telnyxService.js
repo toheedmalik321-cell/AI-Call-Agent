@@ -172,28 +172,45 @@ const normalizeForSpeech = (text) =>
         .replace(/\s+/g, " ")
         .trim();
 
-// The agent form stores simple values (alice/man/woman). Telnyx Call Control
-// needs a provider voice id, so map those values explicitly. `alice` keeps the
-// previous working default for backward compatibility; the new male/female
-// choices use documented AWS Polly neural voices verified via the Voices API.
-const VOICE_MAP = {
-    alice: "Telnyx.NaturalHD.astra",
-    woman: "AWS.Polly.Joanna-Neural",
-    female: "AWS.Polly.Joanna-Neural",
-    man: "AWS.Polly.Matthew-Neural",
-    male: "AWS.Polly.Matthew-Neural"
+// === Voice configuration ===
+// Using Telnyx KokoroTTS voices for "soft likable and very smooth"
+// bilingual quality. Kokoro TTS is optimized for natural, expressive
+// speech with low latency — ideal for customer service scenarios like
+// Telenor/Jazz-style phone interactions.
+//
+// Voice code: af = American female, am = American male, bf = British female,
+// bm = British male. These provide the warm, professional tone you described.
+const VOICE_STYLE = {
+    // Soft, likable female voice — warm and conversational
+    female: "Telnyx.KokoroTTS.af",
+    // Soft, likable male voice — calm and reassuring
+    male: "Telnyx.KokoroTTS.am"
 };
 
+// Map legacy UI values (alice/man/woman) to the new Kokoro TTS voices
+// so every existing agent automatically gets the new smooth voice.
+const VOICE_MAP = {
+    // Female‑mapped values
+    alice: VOICE_STYLE.female,
+    woman: VOICE_STYLE.female,
+    female: VOICE_STYLE.female,
+
+    // Male‑mapped values
+    man: VOICE_STYLE.male,
+    male: VOICE_STYLE.male
+};
+
+// Default voice when none is saved or recognized.
+const DEFAULT_VOICE = VOICE_STYLE.female;
+
+// Resolve a voice string to a valid provider voice ID.
+// UI values (alice/man/woman etc.) map to the new Kokoro TTS voices;
+// an explicit provider voice ID is passed through.
 const resolveVoice = (voice) => {
     const raw = String(voice || "").trim();
-
-    // UI values win over the env default so an agent's saved choice matters.
     if (VOICE_MAP[raw.toLowerCase()]) return VOICE_MAP[raw.toLowerCase()];
-
-    // Allow an explicit, safe Telnyx voice id (from env or a future UI option).
     if (/^[A-Za-z0-9_.:-]+$/.test(raw)) return raw;
-
-    return process.env.TELNYX_TTS_VOICE || "AWS.Polly.Joanna-Neural";
+    return DEFAULT_VOICE;
 };
 
 const sendSpeak = async (callControlId, text, voice) => {
@@ -210,6 +227,7 @@ const sendSpeak = async (callControlId, text, voice) => {
         language: process.env.TELNYX_TTS_LANGUAGE || "en-US",
         stop: "current"
     };
+
 
     const result = await api("POST", `/calls/${callControlId}/actions/speak`, body);
     console.log("Telnyx speak sent:", {
@@ -331,6 +349,15 @@ const cleanTranscript = (text) => {
     return cleaned;
 };
 
+// Keep phone-call STT bounded so a slow provider never adds seconds of dead air.
+const withTimeout = (promise, ms, label) =>
+    Promise.race([
+        promise,
+        new Promise((_, reject) =>
+            setTimeout(() => reject(new Error(label + " timed out after " + ms + "ms")), ms)
+        )
+    ]);
+
 const transcribeGemini = async (pcmChunks) => {
     const startedAt = Date.now();
     const wavBase64 = buildWavBase64(pcmChunks);
@@ -341,7 +368,7 @@ const transcribeGemini = async (pcmChunks) => {
     const openaiKey = process.env.OPENAI_CALL_API_KEY || process.env.OPENAI_API_KEY;
     if (openaiKey) {
         try {
-            const client = new OpenAI({ apiKey: openaiKey, timeout: 8000, maxRetries: 0 });
+            const client = new OpenAI({ apiKey: openaiKey, timeout: 4500, maxRetries: 0 });
             const file = await toFile(wavBuffer, "call.wav", { type: "audio/wav" });
             const result = await client.audio.transcriptions.create({
                 model: "gpt-4o-mini-transcribe",
@@ -371,7 +398,11 @@ const transcribeGemini = async (pcmChunks) => {
 
     for (const model of ["gemini-2.5-flash"]) {
         try {
-            const response = await ai.models.generateContent({ model, contents });
+            const response = await withTimeout(
+                ai.models.generateContent({ model, contents }),
+                4500,
+                "gemini stt"
+            );
             const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || "";
             const cleaned = cleanTranscript(text);
             console.log("Transcription:", cleaned || "(silent)", "(" + (Date.now() - startedAt) + "ms, " + model + ")");

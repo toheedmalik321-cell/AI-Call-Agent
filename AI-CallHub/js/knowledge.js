@@ -242,7 +242,25 @@ async function loadKnowledge() {
                                 ✓ Activate
                             </button>
                         `
-                        : ""
+                        : `
+                            <button
+                                onclick="deactivateKnowledge('${file._id}')"
+                                class="
+                                    flex-1
+                                    bg-amber-600/10
+                                    hover:bg-amber-600/20
+                                    text-amber-300
+                                    border
+                                    border-amber-500/20
+                                    px-4
+                                    py-2.5
+                                    rounded-xl
+                                    font-medium
+                                    transition
+                                ">
+                                Deactivate
+                            </button>
+                        `
                     }
 
 
@@ -330,6 +348,43 @@ async function activateKnowledge(id) {
         console.error(error);
 
         toast("Unable to activate knowledge.");
+
+    }
+
+}
+
+// ==============================
+// Deactivate Knowledge
+// ==============================
+
+async function deactivateKnowledge(id) {
+
+    try {
+
+        const response = await fetch(
+            `/api/knowledge/${id}/inactive`,
+            {
+                method: "PUT",
+
+                headers: {
+                    Authorization: "Bearer " + token
+                }
+            }
+        );
+
+        const result = await response.json();
+
+        toast(result.message);
+
+        if (result.success) {
+            loadKnowledge();
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        toast("Unable to deactivate knowledge.");
 
     }
 

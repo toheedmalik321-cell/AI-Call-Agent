@@ -34,7 +34,20 @@ async function loadAgent() {
 
     document.getElementById("role").value = data.data.role;
 
-    document.getElementById("voice").value = data.data.voice || "alice";
+    const savedVoice = String(data.data.voice || "alice").toLowerCase();
+    const legacyVoice = {
+        man: "nolan",
+        male: "nolan",
+        woman: "alice",
+        female: "alice",
+        "Telnyx.KokoroTTS.am": "nolan",
+        "Telnyx.KokoroTTS.af": "alice"
+    };
+    const voiceSelect = document.getElementById("voice");
+    const mappedVoice = legacyVoice[savedVoice] || savedVoice;
+    voiceSelect.value = [...voiceSelect.options].some((o) => o.value === mappedVoice)
+        ? mappedVoice
+        : "alice";
 
     document.getElementById("instructions").value = data.data.instructions;
 
