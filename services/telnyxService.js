@@ -260,21 +260,22 @@ const sendSpeak = async (callControlId, text, voice) => {
     };
 
     let result = null;
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < 7; attempt++) {
         try {
             result = await api("POST", `/calls/${callControlId}/actions/speak`, body);
             break;
         } catch (err) {
             // 90045 / 409 = a previous TTS action is still in progress. Telnyx
             // rejects overlapping speak commands instead of queueing them; wait
-            // and retry so the AI never silently loses a reply after turn 2.
+            // up to ~9s for the previous reply to finish so the AI never
+            // silently loses a reply after turn 2.
             const busy =
                 String(err.code) === "90045" ||
                 err.status === 409 ||
                 /in progress|already (?:in|being)|busy/i.test(err.message || "");
-            if (attempt < 3 && busy) {
-                console.warn("[telnyx] speak busy, retrying in 1200ms:", err.message);
-                await new Promise((r) => setTimeout(r, 1200));
+            if (attempt < 6 && busy) {
+                console.warn("[telnyx] speak busy, retrying in 1500ms:", err.message);
+                await new Promise((r) => setTimeout(r, 1500));
                 continue;
             }
             throw err;

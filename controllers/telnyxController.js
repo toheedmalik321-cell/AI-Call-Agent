@@ -847,7 +847,7 @@ const processTurn = async (text, ctx) => {
             // WebSocket turn processor and made the app look deaf after 2 turns.
             // Customer audio arriving during this window is buffered by the
             // media-stream handler and processed once the AI finishes speaking.
-            ctx.speakingUntil = Date.now() + 6000;
+            ctx.speakingUntil = Date.now() + 10000;
             const speakStartedAt = Date.now();
             try {
                 await telnyx.sendSpeak(callControlId, aiReply, voice);
