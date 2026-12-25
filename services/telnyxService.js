@@ -334,10 +334,9 @@ const sendMediaStreamStop = (callControlId, streamId) => {
 // Transcribe audio (raw PCM chunks) via Gemini
 // ==========================================
 
-const buildWavBase64 = (pcmChunks) => {
-    // Merge raw signed 16-bit PCM (8kHz mono) into a WAV file
+const buildWavBase64 = (pcmChunks, sampleRate = 8000) => {
+    // Merge raw signed 16-bit PCM (mono) into a WAV file
     const pcm = Buffer.concat(pcmChunks);
-    const sampleRate = 8000;
     const channels = 1;
     const bits = 16;
     const dataSize = pcm.length;
@@ -389,13 +388,58 @@ const withTimeout = (promise, ms, label) =>
         )
     ]);
 
+// Telnyx streams 8kHz G.711 (narrowband). Most STT models are trained on
+// 16kHz PCM; linear interpolation avoids narrowband resampling artifacts and
+// makes Urdu/Roman Urdu consonants noticeably clearer.
+const resample8kTo16k = (pcm) => {
+    const frames = Math.floor(pcm.length / 2);
+    if (!frames) return pcm;
+    const out = Buffer.alloc(frames * 4);
+    for (let i = 0; i < frames - 1; i++) {
+        const a = pcm.readInt16LE(i * 2);
+        const b = pcm.readInt16LE((i + 1) * 2);
+        out.writeInt16LE(a, i * 4);
+        out.writeInt16LE(Math.round((a + b) / 2), i * 4 + 2);
+    }
+    const last = pcm.readInt16LE((frames - 1) * 2);
+    out.writeInt16LE(last, (frames - 1) * 4);
+    out.writeInt16LE(last, (frames - 1) * 4 + 2);
+    return out;
+};
+
+// Roman Urdu / Urdu / Hindi phone-call hint for STT. Never force language=en:
+// that makes the model hallucinate random English, Cyrillic or Arabic words
+// when a Pakistani customer speaks Roman Urdu.
+const STT_PROMPT =
+    "Phone call from Pakistan. The caller may speak English, Roman Urdu (Urdu/Hindi in Latin letters), or a mix, e.g. " +
+    "'salam', 'bataiye', 'kitne ka hai', 'mujhe laptop chahiye', 'appointment book karna hai', 'thoda ruk jaiye'. " +
+    "Transcribe the caller's exact words in the same script they used. For Roman Urdu keep Latin letters exactly as spoken — " +
+    "do NOT translate to English and do NOT use Cyrillic or Arabic script. Ignore the AI agent's voice. If no clear speech, output nothing.";
+
+const isGarbledScript = (text) =>
+    /[\u0400-\u04FF\u0600-\u06FF\u0900-\u097F]/u.test(String(text || ""));
+
 const transcribeGemini = async (pcmChunks) => {
     const startedAt = Date.now();
-    const wavBase64 = buildWavBase64(pcmChunks);
+    const rawPcm = Buffer.concat(pcmChunks);
+    // Energy gate: a Roman Urdu prompt can make STT hallucinate an example
+    // phrase on pure line hiss. Never spend an API call on near-silent audio.
+    let energySum = 0;
+    const samples = Math.floor(rawPcm.length / 2);
+    for (let i = 0; i < samples; i++) energySum += Math.abs(rawPcm.readInt16LE(i * 2));
+    if (samples < 160 || energySum / samples < 180) {
+        console.log("Transcription: (silent) (energy gate)");
+        return "";
+    }
+    const pcm16k = resample8kTo16k(rawPcm);
+    const wavBase64 = buildWavBase64([pcm16k], 16000);
     const wavBuffer = Buffer.from(wavBase64, "base64");
 
     // OpenAI transcription is low-latency and returns an empty string on line
     // hiss/background noise instead of inventing "<noise>" or IVR digits.
+    // Auto-detect language + Roman Urdu prompt: language:"en" garbled customers'
+    // Roman Urdu speech into nonsense ("Boleh mamu", "Игралок", "Tábabajdeći").
+    let openaiText = "";
     const openaiKey = process.env.OPENAI_CALL_API_KEY || process.env.OPENAI_API_KEY;
     if (openaiKey) {
         try {
@@ -404,24 +448,24 @@ const transcribeGemini = async (pcmChunks) => {
             const result = await client.audio.transcriptions.create({
                 model: "gpt-4o-mini-transcribe",
                 file,
-                language: "en"
+                prompt: STT_PROMPT
             });
-            const cleaned = cleanTranscript(result && result.text);
-            console.log("Transcription:", cleaned || "(silent)", "(" + (Date.now() - startedAt) + "ms, openai)");
-            return cleaned;
+            openaiText = cleanTranscript(result && result.text);
+            console.log("Transcription:", openaiText || "(silent)", "(" + (Date.now() - startedAt) + "ms, openai)");
+            if (openaiText && !isGarbledScript(openaiText)) return openaiText;
         } catch (err) {
             console.warn("[stt] openai failed:", err.message);
         }
     }
 
     const ai = getGemini();
-    if (!ai) return "";
+    if (!ai) return openaiText || "";
 
     const contents = [
         {
             role: "user",
             parts: [
-                { text: "Transcribe this phone-call audio exactly as spoken. If there is no clear human speech, output nothing. Output ONLY the spoken words with no notes or tags." },
+                { text: STT_PROMPT },
                 { inlineData: { mimeType: "audio/wav", data: wavBase64 } }
             ]
         }
@@ -437,12 +481,12 @@ const transcribeGemini = async (pcmChunks) => {
             const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || "";
             const cleaned = cleanTranscript(text);
             console.log("Transcription:", cleaned || "(silent)", "(" + (Date.now() - startedAt) + "ms, " + model + ")");
-            return cleaned;
+            return cleaned && !isGarbledScript(cleaned) ? cleaned : (openaiText || "");
         } catch (err) {
             console.warn("[stt] model", model, "failed:", err.message);
         }
     }
-    return "";
+    return openaiText || "";
 };
 
 // ==========================================

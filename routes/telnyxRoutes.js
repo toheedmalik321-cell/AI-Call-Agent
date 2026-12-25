@@ -196,7 +196,7 @@ const attachWebSocket = (server) => {
             // the customer's actual speech instead of up to 9s of line hiss.
             let lastVoiced = -1;
             for (let i = ordered.length - 1; i >= 0; i--) {
-                if (rms16(ordered[i].buf) > 420) { lastVoiced = i; break; }
+                if (rms16(ordered[i].buf) > 260) { lastVoiced = i; break; }
             }
             const trimmed = lastVoiced >= 0 ? ordered.slice(0, Math.min(ordered.length, lastVoiced + 11)) : ordered;
             const pcm = trimmed.map((f) => f.buf);
@@ -358,7 +358,9 @@ const attachWebSocket = (server) => {
                     if (level < 600) {
                         noiseFloor = Math.min(500, Math.max(120, Math.min(noiseFloor, level) * 0.995 + level * 0.005));
                     }
-                    const voiceThreshold = Math.max(420, noiseFloor * 2.4);
+                    // Lower gate so soft Urdu/Roman Urdu consonants are not
+                    // dropped before STT while line hiss (~8 rms) stays muted.
+                    const voiceThreshold = Math.max(260, noiseFloor * 2.2);
                     if (level > voiceThreshold) {
                         if (!lastVoiceAt) {
                             turnStartedAt = now;
@@ -375,17 +377,17 @@ const attachWebSocket = (server) => {
 
                     // Short, time-based cap. The old byte cap was ~24s for 8-bit
                     // G.711 and made Gemini hallucinate from long silent buffers.
-                    if (turnStartedAt && now - turnStartedAt > 6000) {
+                    if (turnStartedAt && now - turnStartedAt > 8000) {
                         await flushTurn("max-duration");
                         return;
                     }
 
-                    // 350ms endpointing: a natural conversational pause. Combined
-                    // with fast STT + low-latency Kokoro TTS this keeps the reply
-                    // gap around ~2s instead of ~6s. VAD stop events still flush
-                    // sooner when Telnyx reports an exact speech end.
+                    // 550ms endpointing: Roman Urdu sentences often have short
+                    // pauses ("bataiye... aur..."), so 350ms chopped words mid-
+                    // phrase. VAD stop events still flush sooner when Telnyx
+                    // reports a definite end of speech.
                     const silenceMs = silenceStartedAt ? (now - silenceStartedAt) : 0;
-                    if (chunks.length >= 4 && voiceFrames >= 4 && lastVoiceAt && silenceMs > 350) {
+                    if (chunks.length >= 4 && voiceFrames >= 4 && lastVoiceAt && silenceMs > 550) {
                         await flushTurn("silence");
                     }
                 }
