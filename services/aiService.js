@@ -663,7 +663,7 @@ Reply with ONLY the words the AI should say, with no extra notes or explanation.
             ai,
             ["gemini-2.5-flash"],
             fullPrompt,
-            { fast: true, timeoutMs: 3000 }
+            { fast: true, timeoutMs: 2000 }
           )
             .then((response) =>
               settle(response?.candidates?.[0]?.content?.parts?.[0]?.text, "Gemini")
@@ -677,7 +677,7 @@ Reply with ONLY the words the AI should say, with no extra notes or explanation.
 
       if (openaiClient) {
         tasks.push(
-          new Promise((resolve) => setTimeout(resolve, ai ? 900 : 0))
+          new Promise((resolve) => setTimeout(resolve, ai ? 400 : 0))
             .then(() => {
               if (resolved) return "";
               return Promise.race([
@@ -687,7 +687,7 @@ Reply with ONLY the words the AI should say, with no extra notes or explanation.
                   max_tokens: 130
                 }),
                 new Promise((_, reject) =>
-                  setTimeout(() => reject(new Error("openai reply timed out")), 3500)
+                  setTimeout(() => reject(new Error("openai reply timed out")), 2000)
                 )
               ]);
             })

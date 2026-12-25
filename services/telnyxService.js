@@ -405,7 +405,7 @@ const sendSpeak = async (callControlId, text, voice) => {
     }
 
     let result = null;
-    for (let attempt = 0; attempt < 7; attempt++) {
+    for (let attempt = 0; attempt < 5; attempt++) {
         try {
             result = await api("POST", `/calls/${callControlId}/actions/speak`, body);
             break;
@@ -418,9 +418,9 @@ const sendSpeak = async (callControlId, text, voice) => {
                 String(err.code) === "90045" ||
                 err.status === 409 ||
                 /in progress|already (?:in|being)|busy/i.test(err.message || "");
-            if (attempt < 6 && busy) {
-                console.warn("[telnyx] speak busy, retrying in 600ms:", err.message);
-                await new Promise((r) => setTimeout(r, 600));
+            if (attempt < 4 && busy) {
+                console.warn("[telnyx] speak busy, retrying in 400ms:", err.message);
+                await new Promise((r) => setTimeout(r, 400));
                 continue;
             }
             throw err;
@@ -608,7 +608,7 @@ const transcribeGemini = async (pcmChunks) => {
     const openaiKey = process.env.OPENAI_CALL_API_KEY || process.env.OPENAI_API_KEY;
     if (openaiKey) {
         try {
-            const client = new OpenAI({ apiKey: openaiKey, timeout: 4500, maxRetries: 0 });
+            const client = new OpenAI({ apiKey: openaiKey, timeout: 1500, maxRetries: 0 });
             const file = await toFile(wavBuffer, "call.wav", { type: "audio/wav" });
             const result = await client.audio.transcriptions.create({
                 model: "gpt-4o-mini-transcribe",
@@ -640,7 +640,7 @@ const transcribeGemini = async (pcmChunks) => {
         try {
             const response = await withTimeout(
                 ai.models.generateContent({ model, contents }),
-                4500,
+                1500,
                 "gemini stt"
             );
             const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || "";
