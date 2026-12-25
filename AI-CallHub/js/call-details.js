@@ -61,6 +61,23 @@ async function loadCall() {
         // Show the voice actually used on the call, not just the agent's
         // current setting. Labels keep the page readable.
         const voiceLabels = {
+            "Telnyx.Ultra.1ac31ebd-9113-405b-9d80-4a4bbbeea91c": "Ava — Modern Natural Female (Ultra)",
+            "Telnyx.Ultra.2a17e905-8f14-4db7-9b9d-9223a8e3f278": "Zara — Modern Virtual Assistant (Ultra)",
+            "Telnyx.Ultra.0a9a5903-0a30-4d2e-b6b6-891f73d4b4e0": "Maya — Relaxed & Genuine (Ultra)",
+            "Telnyx.Ultra.64b2a604-f0de-449f-9d90-255602357c05": "Ella — Smooth & Effortless (Ultra)",
+            "Telnyx.Ultra.21b81c14-f85b-436d-aff5-43f2e788ecf8": "Chloe — Young & Authentic (Ultra)",
+            "Telnyx.Ultra.3af40927-948e-429b-b92d-e2158f79fb9f": "Nora — Easy Conversational (Ultra)",
+            "Telnyx.Ultra.5c9e800f-2a92-4720-969b-99c4ab8fbc87": "Sofia — Warm & Clear (Ultra)",
+            "Telnyx.Ultra.3cbf8fed-74d5-4690-b715-711fcf8d825f": "Priya — Bright Indian-English (Ultra)",
+            "Telnyx.Ultra.1e9b9b3d-d2ce-4cac-9d05-bc36a63fa28e": "Hannah — Warm British (Ultra)",
+            "Telnyx.Ultra.17488b72-f815-44d8-bdd9-869971c3ec06": "Leo — Modern Natural Male (Ultra)",
+            "Telnyx.Ultra.01fd7d67-d2a0-4e4e-8c48-42611c71a926": "Ethan — Easygoing & Approachable (Ultra)",
+            "Telnyx.Ultra.356f4a89-d056-4e2e-8c73-865fa4d3af0a": "Noah — Warm & Relatable (Ultra)",
+            "Telnyx.Ultra.373e661a-f0ef-4e34-a09e-183184a443e6": "Liam — Laidback & Smooth (Ultra)",
+            "Telnyx.Ultra.565510e8-6b45-45de-8758-13588fbaec73": "Owen — Laidback Everyday (Ultra)",
+            "Telnyx.Ultra.17ab4eb9-ef77-4a31-85c5-0603e9fce546": "Adam — Casual Conversational (Ultra)",
+            "Telnyx.Ultra.1259b7e3-cb8a-43df-9446-30971a46b8b0": "Arjun — Warm Indian-English (Ultra)",
+            "Telnyx.Ultra.17044048-bfab-44b2-9532-9c1b65e9c217": "Oliver — Lively British (Ultra)",
             "Telnyx.KokoroTTS.af_heart": "Allie (Heart) — Warm, Soft & Likable",
             "alice": "Allie (Heart) — Warm, Soft & Likable",
             "woman": "Allie (Heart) — Warm, Soft & Likable",
@@ -93,10 +110,12 @@ async function loadCall() {
             "Telnyx.KokoroTTS.am_puck": "Puck — Lively & Warm",
             "Telnyx.KokoroTTS.am_santa": "Santa — Deep & Jolly"
         };
+        const rawVoice = call.agentVoice || call.agent?.voice || "";
         document.getElementById("agentVoice").innerText =
-            voiceLabels[call.agentVoice] ||
-            call.agentVoice ||
-            call.agent?.voice ||
+            voiceLabels[rawVoice] ||
+            (String(rawVoice).startsWith("Telnyx.Ultra.")
+                ? "Modern Telnyx Ultra voice"
+                : rawVoice) ||
             "-";
 
         document.getElementById("status").innerText =

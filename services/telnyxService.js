@@ -175,37 +175,48 @@ const normalizeForSpeech = (text) =>
         .trim();
 
 // === Voice configuration ===
-// Telnyx KokoroTTS hosted voices — soft, likable, very smooth customer-service
-// tone (Telenor/Jazz style). IDs are verified against the live
-// /v2/text-to-speech/voices endpoint. Bare "Telnyx.KokoroTTS.af"/"am" are NOT
-// valid voices and make the speak action fail (no audible AI speech).
+// Modern Telnyx Ultra neural voices — natural, human-like, conversational
+// speech (NOT legacy telecom/IVR franchise tones). All IDs are verified against
+// the live /v2/text-to-speech/voices endpoint and produce real audio through
+// both /text-to-speech/speech and Call Control /actions/speak.
 const VOICE_STYLE = {
-    // Warm, friendly, smooth American female
-    female: "Telnyx.KokoroTTS.af_heart",
-    // Warm, calm, smooth American male
-    male: "Telnyx.KokoroTTS.am_michael"
+    // Casual, friendly, effortless modern American female
+    female: "Telnyx.Ultra.1ac31ebd-9113-405b-9d80-4a4bbbeea91c",
+    // Relaxed, natural, genuine modern American male
+    male: "Telnyx.Ultra.17488b72-f815-44d8-bdd9-869971c3ec06"
 };
 
-// Every UI option value and legacy alias maps to a valid KokoroTTS voice ID.
+// Legacy/generic aliases map to modern Ultra voices (preserving gender).
 const VOICE_MAP = {
-    // Female options + legacy aliases
-    alice: "Telnyx.KokoroTTS.af_heart",
-    woman: "Telnyx.KokoroTTS.af_heart",
-    female: "Telnyx.KokoroTTS.af_heart",
-    cindy: "Telnyx.KokoroTTS.af_bella",
-    quinn: "Telnyx.KokoroTTS.af_sarah",
+    // Female aliases
+    alice: VOICE_STYLE.female,
+    woman: VOICE_STYLE.female,
+    female: VOICE_STYLE.female,
+    cindy: "Telnyx.Ultra.0a9a5903-0a30-4d2e-b6b6-891f73d4b4e0",
+    quinn: "Telnyx.Ultra.64b2a604-f0de-449f-9d90-255602357c05",
+    "telnyx.kokorotts.af": VOICE_STYLE.female,
 
-    // Male options + legacy aliases
-    man: "Telnyx.KokoroTTS.am_michael",
-    male: "Telnyx.KokoroTTS.am_michael",
-    nolan: "Telnyx.KokoroTTS.am_michael",
-    graham: "Telnyx.KokoroTTS.am_adam",
-    kurt: "Telnyx.KokoroTTS.am_liam",
-
-    // Bare/invalid values saved by earlier voice configs
-    "telnyx.kokorotts.af": "Telnyx.KokoroTTS.af_heart",
-    "telnyx.kokorotts.am": "Telnyx.KokoroTTS.am_michael"
+    // Male aliases
+    man: VOICE_STYLE.male,
+    male: VOICE_STYLE.male,
+    nolan: VOICE_STYLE.male,
+    graham: "Telnyx.Ultra.01fd7d67-d2a0-4e4e-8c48-42611c71a926",
+    kurt: "Telnyx.Ultra.373e661a-f0ef-4e34-a09e-183184a443e6",
+    "telnyx.kokorotts.am": VOICE_STYLE.male
 };
+
+// Known-broken IDs from older configs (bare model voice IDs are silent).
+const INVALID_VOICE_IDS = new Set([
+    "telnyx.kokorotts.af",
+    "telnyx.kokorotts.am",
+    "telnyx.ultra",
+    "telnyx.kokorotts"
+]);
+
+// Any full <Provider>.<Model>.<VoiceId> hosted Telnyx ID (including all
+// 1,271 Ultra UUID voices and the 36 KokoroTTS voices) is allowed through.
+const VALID_HOSTED_VOICE_RE =
+    /^Telnyx\.(?:Ultra|KokoroTTS|Bayan|Sukhan|LibriTTS|Qwen3TTS)\.[A-Za-z0-9_-]{2,}$/;
 
 // Live Telnyx KokoroTTS voice catalog (36 hosted voices). Only these are
 // allowed as pass-through so a stale/bad voice never silences a call again.
@@ -234,31 +245,44 @@ const VALID_KOKORO_VOICES = new Set([
 // Default voice when none is saved or recognized.
 const DEFAULT_VOICE = VOICE_STYLE.female;
 
-// Resolve any saved voice value to a real, hosted Telnyx KokoroTTS voice ID.
+// Resolve any saved voice value to a real, hosted Telnyx voice ID.
 const resolveVoice = (voice) => {
     const raw = String(voice || "").trim();
     if (!raw) return DEFAULT_VOICE;
     const lower = raw.toLowerCase();
     if (VOICE_MAP[lower]) return VOICE_MAP[lower];
+    if (INVALID_VOICE_IDS.has(lower)) return DEFAULT_VOICE;
     if (VALID_KOKORO_VOICES.has(raw)) return raw;
-    // Old provider IDs (Polly/NaturalHD/Ultra): keep the intended gender.
+    if (VALID_HOSTED_VOICE_RE.test(raw)) return raw;
+    // Old provider IDs (Polly/NaturalHD/etc.): keep the intended gender.
     if (/matthew|male|nolan|graham|kurt|am_/i.test(raw)) return VOICE_STYLE.male;
     return DEFAULT_VOICE;
 };
 
 // Live catalog straight from Telnyx: GET /v2/text-to-speech/voices
-// Used by the in-app Voice Library so users can see exactly which voices exist
-// on their own Telnyx account (including every KokoroTTS voice).
-const listVoices = async ({ provider = "telnyx", language = "en-US", modelId = "KokoroTTS", search = "", limit = 150 } = {}) => {
-    const params = new URLSearchParams();
-    if (provider) params.set("provider", provider);
-    const json = await api("GET", "/text-to-speech/voices?" + params.toString());
-    let voices = Array.isArray(json && json.voices) ? json.voices : [];
+// Used by the in-app Voice Library so users can see every hosted voice on
+// their own Telnyx account (1,271 Ultra + 36 KokoroTTS + others).
+let CATALOG_CACHE = null;
+let CATALOG_CACHE_AT = 0;
+const CATALOG_TTL_MS = 5 * 60 * 1000;
+
+const fetchCatalog = async () => {
+    if (CATALOG_CACHE && Date.now() - CATALOG_CACHE_AT < CATALOG_TTL_MS) {
+        return CATALOG_CACHE;
+    }
+    const json = await api("GET", "/text-to-speech/voices?provider=telnyx");
+    CATALOG_CACHE = Array.isArray(json && json.voices) ? json.voices : [];
+    CATALOG_CACHE_AT = Date.now();
+    return CATALOG_CACHE;
+};
+
+const listVoices = async ({ provider = "telnyx", language = "", modelId = "", search = "", limit = 1500 } = {}) => {
+    const all = await fetchCatalog();
     const q = String(search || "").trim().toLowerCase();
 
-    // The live endpoint returns the entire account catalog (~1400 voices) and
-    // ignores filter params, so filter defensively on our side.
-    voices = voices.filter((v) => {
+    // The live endpoint returns the whole catalog (~1,436 voices) and ignores
+    // filter params, so filter defensively on our side.
+    const voices = all.filter((v) => {
         if (!v || !v.id || v.hosted === false || v.deprecated) return false;
         if (provider && String(v.provider || "") !== provider) return false;
         if (language && String(v.language || "") !== language) return false;
@@ -270,7 +294,7 @@ const listVoices = async ({ provider = "telnyx", language = "en-US", modelId = "
         return true;
     });
 
-    const max = Math.min(300, Math.max(1, Number(limit) || 150));
+    const max = Math.min(2000, Math.max(1, Number(limit) || 1500));
     return voices.slice(0, max).map((v) => ({
         id: String(v.id),
         name: String(v.name || v.id),
@@ -284,7 +308,7 @@ const listVoices = async ({ provider = "telnyx", language = "en-US", modelId = "
     }));
 };
 
-// Instant browser voice sample — real Telnyx KokoroTTS audio over HTTP.
+// Instant browser voice sample — real Telnyx hosted audio over HTTP.
 // POST /v2/text-to-speech/speech returns raw audio/mpeg bytes; no phone call
 // and no call minutes are used, so users can preview any voice for free.
 const VOICE_SAMPLE_CACHE = new Map();
@@ -339,12 +363,17 @@ const sendSpeak = async (callControlId, text, voice) => {
     // valid provider voice id. Do NOT pass stop:"current": an overlapping turn
     // would cancel the previous reply mid-sentence (callers heard cut-off AI
     // lines like "Good morning! It is great to have you with").
+    const resolved = resolveVoice(voice);
     const body = {
         payload,
         payload_type: "text",
-        voice: resolveVoice(voice),
-        language: process.env.TELNYX_TTS_LANGUAGE || "en-US"
+        voice: resolved
     };
+    // Modern Ultra voices carry their own language/accent. Forcing en-US can
+    // conflict with British/Indian Ultra voices or non-English catalog voices.
+    if (!/^Telnyx\.Ultra\./i.test(resolved)) {
+        body.language = process.env.TELNYX_TTS_LANGUAGE || "en-US";
+    }
 
     let result = null;
     for (let attempt = 0; attempt < 7; attempt++) {

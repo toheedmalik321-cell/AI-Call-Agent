@@ -36,7 +36,7 @@ Important instructions:
 // gaps after the agent finishes speaking.
 const estimateSpeakMs = (text) => {
     const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
-    // Kokoro TTS speaks at ~145 wpm (~415ms/word) plus TTS generation and
+    // Telnyx TTS speaks at ~145 wpm (~415ms/word) plus TTS generation and
     // network delivery. `call.speak.ended` normally clears this earlier; this
     // is only the fallback when that webhook is delayed.
     return Math.min(12000, Math.max(1500, words * 380 + 700));
@@ -313,7 +313,7 @@ const startCall = async (req, res) => {
 };
 
 // ==========================================
-// Voice Preview (exact Telnyx Kokoro sample on the user's own phone)
+// Voice Preview (exact Telnyx hosted voice sample on the user's own phone)
 // Telnyx does not expose a standalone TTS download endpoint on this account,
 // so the only way to hear the real hosted voice is a short callback that
 // speaks a fixed sample and hangs up automatically (no AI conversation).
@@ -389,7 +389,7 @@ const voicePreview = async (req, res) => {
     }
 };
 
-// Instant in-browser voice sample: real Telnyx KokoroTTS audio streamed back
+// Instant in-browser voice sample: real Telnyx hosted audio streamed back
 // as audio/mpeg. No outbound phone call, no call minutes consumed.
 const voiceSample = async (req, res) => {
     try {
@@ -429,10 +429,10 @@ const getVoices = async (req, res) => {
         const q = req.query || {};
         const voices = await telnyx.listVoices({
             provider: q.provider != null ? String(q.provider) : "telnyx",
-            language: q.language != null ? String(q.language) : "en-US",
-            modelId: q.modelId != null ? String(q.modelId) : "KokoroTTS",
+            language: q.language != null ? String(q.language) : "",
+            modelId: q.modelId != null ? String(q.modelId) : "",
             search: q.search ? String(q.search) : "",
-            limit: q.limit ? Number(q.limit) : 150
+            limit: q.limit ? Number(q.limit) : 1500
         });
         return res.json({ success: true, total: voices.length, data: voices });
     } catch (err) {
@@ -518,7 +518,7 @@ const onProgress = async (evt) => {
 
 const onAnswered = async (evt) => {
     try {
-        // Voice preview callback: play a short exact-Kokoro sample and hang up.
+        // Voice preview callback: play a short exact-voice sample and hang up.
         // No agent lookup, no AI generation, no stream, no call record.
         if (evt.clientState && evt.clientState.preview) {
             const voice = telnyx.resolveVoice(evt.clientState.voice || "");

@@ -34,45 +34,36 @@ async function loadAgent() {
 
     document.getElementById("role").value = data.data.role;
 
-    const savedVoice = String(data.data.voice || "Telnyx.KokoroTTS.af_heart").trim();
+    const MODERN_FEMALE = "Telnyx.Ultra.1ac31ebd-9113-405b-9d80-4a4bbbeea91c";
+    const MODERN_MALE = "Telnyx.Ultra.17488b72-f815-44d8-bdd9-869971c3ec06";
+    const savedVoice = String(data.data.voice || MODERN_FEMALE).trim();
     const legacyVoice = {
-        "Telnyx.KokoroTTS.af_heart": "Telnyx.KokoroTTS.af_heart",
-        "alice": "Telnyx.KokoroTTS.af_heart",
-        "woman": "Telnyx.KokoroTTS.af_heart",
-        "female": "Telnyx.KokoroTTS.af_heart",
-        "telnyx.kokorotts.af": "Telnyx.KokoroTTS.af_heart",
-        "Telnyx.KokoroTTS.af_nova": "Telnyx.KokoroTTS.af_nova",
-        "Telnyx.KokoroTTS.af_bella": "Telnyx.KokoroTTS.af_bella",
-        "cindy": "Telnyx.KokoroTTS.af_bella",
-        "Telnyx.KokoroTTS.af_sarah": "Telnyx.KokoroTTS.af_sarah",
-        "quinn": "Telnyx.KokoroTTS.af_sarah",
-        "Telnyx.KokoroTTS.af_sky": "Telnyx.KokoroTTS.af_sky",
-        "Telnyx.KokoroTTS.af_alloy": "Telnyx.KokoroTTS.af_alloy",
-        "Telnyx.KokoroTTS.af_aoede": "Telnyx.KokoroTTS.af_aoede",
-        "Telnyx.KokoroTTS.af_jessica": "Telnyx.KokoroTTS.af_jessica",
-        "Telnyx.KokoroTTS.af_kore": "Telnyx.KokoroTTS.af_kore",
-        "Telnyx.KokoroTTS.af_river": "Telnyx.KokoroTTS.af_river",
-        "Telnyx.KokoroTTS.am_michael": "Telnyx.KokoroTTS.am_michael",
-        "nolan": "Telnyx.KokoroTTS.am_michael",
-        "man": "Telnyx.KokoroTTS.am_michael",
-        "male": "Telnyx.KokoroTTS.am_michael",
-        "telnyx.kokorotts.am": "Telnyx.KokoroTTS.am_michael",
-        "Telnyx.KokoroTTS.am_adam": "Telnyx.KokoroTTS.am_adam",
-        "graham": "Telnyx.KokoroTTS.am_adam",
-        "Telnyx.KokoroTTS.am_onyx": "Telnyx.KokoroTTS.am_onyx",
-        "Telnyx.KokoroTTS.am_echo": "Telnyx.KokoroTTS.am_echo",
-        "Telnyx.KokoroTTS.am_liam": "Telnyx.KokoroTTS.am_liam",
-        "kurt": "Telnyx.KokoroTTS.am_liam",
-        "Telnyx.KokoroTTS.am_eric": "Telnyx.KokoroTTS.am_eric",
-        "Telnyx.KokoroTTS.am_fenrir": "Telnyx.KokoroTTS.am_fenrir",
-        "Telnyx.KokoroTTS.am_puck": "Telnyx.KokoroTTS.am_puck",
-        "Telnyx.KokoroTTS.am_santa": "Telnyx.KokoroTTS.am_santa"
+        "alice": MODERN_FEMALE,
+        "woman": MODERN_FEMALE,
+        "female": MODERN_FEMALE,
+        "telnyx.kokorotts.af": MODERN_FEMALE,
+        "cindy": "Telnyx.Ultra.0a9a5903-0a30-4d2e-b6b6-891f73d4b4e0",
+        "quinn": "Telnyx.Ultra.64b2a604-f0de-449f-9d90-255602357c05",
+        "man": MODERN_MALE,
+        "male": MODERN_MALE,
+        "nolan": MODERN_MALE,
+        "telnyx.kokorotts.am": MODERN_MALE,
+        "graham": "Telnyx.Ultra.01fd7d67-d2a0-4e4e-8c48-42611c71a926",
+        "kurt": "Telnyx.Ultra.373e661a-f0ef-4e34-a09e-183184a443e6"
     };
     const voiceSelect = document.getElementById("voice");
-    const mappedVoice = legacyVoice[savedVoice] || legacyVoice[savedVoice.toLowerCase()] || "Telnyx.KokoroTTS.af_heart";
-    voiceSelect.value = [...voiceSelect.options].some((o) => o.value === mappedVoice)
-        ? mappedVoice
-        : "Telnyx.KokoroTTS.af_heart";
+    const hostedRe = /^Telnyx\.(?:Ultra|KokoroTTS|Bayan|Sukhan|LibriTTS|Qwen3TTS)\.[A-Za-z0-9_-]{2,}$/;
+    let mappedVoice = legacyVoice[savedVoice] || legacyVoice[savedVoice.toLowerCase()] || "";
+    if (!mappedVoice) {
+        mappedVoice = hostedRe.test(savedVoice) ? savedVoice : MODERN_FEMALE;
+    }
+    if (![...voiceSelect.options].some((o) => o.value === mappedVoice)) {
+        const option = document.createElement("option");
+        option.value = mappedVoice;
+        option.textContent = mappedVoice;
+        (voiceSelect.querySelector("optgroup") || voiceSelect).appendChild(option);
+    }
+    voiceSelect.value = mappedVoice;
 
     document.getElementById("instructions").value = data.data.instructions;
 

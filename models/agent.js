@@ -29,7 +29,7 @@ const agentSchema = new mongoose.Schema(
 
     voice: {
         type: String,
-        default: "alice"
+        default: "Telnyx.Ultra.1ac31ebd-9113-405b-9d80-4a4bbbeea91c"
     },
 
     isActive: {

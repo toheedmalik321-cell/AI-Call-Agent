@@ -32,7 +32,7 @@
         return /^\+[1-9]\d{6,14}$/.test(to) ? to : "";
     };
 
-    // ---- Instant browser playback (real Telnyx KokoroTTS audio) ----
+    // ---- Instant browser playback (real Telnyx hosted audio) ----
     let currentAudio = null;
     let currentUrl = null;
     let activeButton = null;
@@ -229,12 +229,18 @@
         const countEl = document.getElementById("voiceLibraryCount");
         if (!listEl) return;
         const searchInput = document.getElementById("voiceLibrarySearch");
-        const langSelect = document.getElementById("voiceLibraryLanguage");
+        const modeSelect = document.getElementById("voiceLibraryLanguage");
         const q = String(searchInput && searchInput.value || "").trim().toLowerCase();
-        const lang = langSelect ? langSelect.value : "en-US";
+        const mode = modeSelect ? modeSelect.value : "ultra-en";
 
         const filtered = libraryVoices.filter((v) => {
-            if (lang && v.language !== lang) return false;
+            if (mode === "ultra-en") {
+                if (v.modelId !== "Ultra" || !/^en/i.test(String(v.language || ""))) return false;
+            } else if (mode === "ultra") {
+                if (v.modelId !== "Ultra") return false;
+            } else if (mode === "kokoro") {
+                if (v.modelId !== "KokoroTTS") return false;
+            }
             if (q) {
                 return [v.id, v.name, v.label, v.accent, v.gender, v.language, v.modelId]
                     .some((f) => String(f || "").toLowerCase().includes(q));
@@ -243,7 +249,7 @@
         });
 
         if (countEl) countEl.textContent = filtered.length
-            ? filtered.length + " hosted voices"
+            ? filtered.length + " hosted voices" + (filtered.length > 120 ? " (showing 120 — refine search)" : "")
             : "No matching voices";
 
         if (!filtered.length) {
@@ -251,13 +257,21 @@
             return;
         }
 
-        listEl.innerHTML = filtered.map((v) => {
+        const titleOf = (v) => {
+            if (v.modelId === "Ultra" && v.label) {
+                return String(v.label).split(/[.!?]/)[0].trim().slice(0, 54);
+            }
+            return String(v.name || v.id);
+        };
+
+        listEl.innerHTML = filtered.slice(0, 120).map((v) => {
             const id = escapeHtml(v.id);
-            const name = escapeHtml(v.name);
-            const meta = [v.gender, v.accent, v.language].filter(Boolean).map(escapeHtml).join(" · ");
-            return `<div class="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+            const title = escapeHtml(titleOf(v));
+            const meta = [v.gender, v.accent, v.language, v.modelId].filter(Boolean).map(escapeHtml).join(" · ");
+            const desc = escapeHtml(String(v.label || v.id).slice(0, 160));
+            return `<div class="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2" title="${desc}">
                 <div class="min-w-0">
-                    <p class="text-xs font-semibold text-white truncate">${name}</p>
+                    <p class="text-xs font-semibold text-white truncate">${title}</p>
                     <p class="text-[10px] text-slate-400 truncate">${meta}</p>
                 </div>
                 <div class="flex shrink-0 items-center gap-1.5">

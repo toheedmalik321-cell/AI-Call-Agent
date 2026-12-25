@@ -519,10 +519,23 @@ async function loadCallAgents() {
             option.value = agent._id;
             const role = agent.role || "receptionist";
             const savedVoice = String(agent.voice || "").toLowerCase();
+            const maleUltraIds = [
+                "17488b72-f815-44d8-bdd9-869971c3ec06",
+                "01fd7d67-d2a0-4e4e-8c48-42611c71a926",
+                "356f4a89-d056-4e2e-8c73-865fa4d3af0a",
+                "373e661a-f0ef-4e34-a09e-183184a443e6",
+                "565510e8-6b45-45de-8758-13588fbaec73",
+                "17ab4eb9-ef77-4a31-85c5-0603e9fce546",
+                "1259b7e3-cb8a-43df-9446-30971a46b8b0",
+                "17044048-bfab-44b2-9532-9c1b65e9c217"
+            ];
             const maleVoices = ["nolan", "graham", "kurt", "man", "male"];
-            const voice = maleVoices.includes(savedVoice) || /\.am_/.test(savedVoice)
-                ? "Male · Soft & Likable"
-                : "Female · Soft & Likable";
+            const isMale = maleVoices.includes(savedVoice) ||
+                /\.am_/.test(savedVoice) ||
+                maleUltraIds.some((id) => savedVoice.includes(id));
+            const voice = isMale
+                ? "Male · Modern Ultra"
+                : "Female · Modern Ultra";
             option.textContent = `${agent.companyName || "AI Agent"} · ${role} · ${voice}`;
             select.appendChild(option);
 
