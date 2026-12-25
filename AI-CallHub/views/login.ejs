@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/css/lamp-auth.css?v=3">
     <link rel="stylesheet" href="/css/auth-polish.css?v=2">
     <link rel="stylesheet" href="/css/auth-glass.css?v=1">
+    <link rel="stylesheet" href="/css/lamp-luxury.css?v=1">
     <link rel="icon" href="/assets/favicon.png">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@1,600;1,700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -85,7 +86,7 @@
         .glow { pointer-events: none; }
     </style>
 </head>
-<body class="has-lamp-auth bg-[#070B17] text-white min-h-screen overflow-x-hidden">
+<body class="has-lamp-auth luxury-auth bg-[#070B17] text-white min-h-screen overflow-x-hidden">
 
     <!-- Designer arc floor lamp with slim pole and pull chain -->
     <div class="lamp-ambient" aria-hidden="true"></div>
@@ -97,71 +98,80 @@
             <div class="lamp-floor-pool"></div>
         </div>
         <button type="button" class="lamp-pull" id="lampPull" aria-label="Turn on light" aria-pressed="false">
-            <svg class="lamp-svg" viewBox="0 0 340 660" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <svg class="lamp-svg" viewBox="0 0 440 640" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <defs>
-                    <linearGradient id="lampPole" x1="70" y1="140" x2="190" y2="620" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stop-color="#d8dee8"/>
-                        <stop offset="0.45" stop-color="#8c95a3"/>
-                        <stop offset="1" stop-color="#5c6470"/>
+                    <linearGradient id="luxMetal" x1="90" y1="200" x2="280" y2="580" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" stop-color="#33333a"/>
+                        <stop offset="0.5" stop-color="#1b1b20"/>
+                        <stop offset="1" stop-color="#0e0e12"/>
                     </linearGradient>
-                    <linearGradient id="lampShade" x1="115" y1="170" x2="275" y2="300" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stop-color="#8a94a3"/>
-                        <stop offset="0.32" stop-color="#4c5562"/>
-                        <stop offset="0.75" stop-color="#2b323d"/>
-                        <stop offset="1" stop-color="#171c24"/>
+                    <linearGradient id="luxShade" x1="220" y1="210" x2="340" y2="300" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" stop-color="#292930"/>
+                        <stop offset="0.5" stop-color="#16161b"/>
+                        <stop offset="1" stop-color="#0a0a0d"/>
                     </linearGradient>
-                    <linearGradient id="lampRim" x1="100" y1="290" x2="280" y2="305" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stop-color="#aab3c0"/>
-                        <stop offset="0.5" stop-color="#e3e8f0"/>
-                        <stop offset="1" stop-color="#8a93a1"/>
+                    <linearGradient id="luxBrass" x1="260" y1="190" x2="360" y2="380" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" style="stop-color: hsl(var(--hue) 90% 78%)"/>
+                        <stop offset="0.5" style="stop-color: hsl(var(--hue) 75% 58%)"/>
+                        <stop offset="1" style="stop-color: hsl(var(--hue) 65% 42%)"/>
                     </linearGradient>
-                    <linearGradient id="lampBase" x1="45" y1="615" x2="155" y2="640" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stop-color="#b8c0cb"/>
-                        <stop offset="0.5" stop-color="#7e8795"/>
-                        <stop offset="1" stop-color="#4b525e"/>
+                    <linearGradient id="luxBeam" x1="320" y1="275" x2="320" y2="620" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" style="stop-color: hsl(var(--hue) 98% 82% / 0.62)"/>
+                        <stop offset="0.35" style="stop-color: hsl(var(--hue) 92% 66% / 0.30)"/>
+                        <stop offset="0.75" style="stop-color: hsl(var(--hue) 85% 55% / 0.08)"/>
+                        <stop offset="1" style="stop-color: hsl(var(--hue) 85% 55% / 0)"/>
                     </linearGradient>
-                    <radialGradient id="lampInnerGlow" cx="0.5" cy="0.5" r="0.5">
-                        <stop offset="0" stop-color="#fffdf2" stop-opacity="1"/>
-                        <stop offset="0.45" stop-color="#ffe9a8" stop-opacity="0.85"/>
-                        <stop offset="1" stop-color="#f0bf58" stop-opacity="0"/>
+                    <radialGradient id="luxInner" cx="0.5" cy="0.5" r="0.5">
+                        <stop offset="0" style="stop-color: hsl(var(--hue) 100% 94% / 0.95)"/>
+                        <stop offset="0.5" style="stop-color: hsl(var(--hue) 95% 72% / 0.7)"/>
+                        <stop offset="1" style="stop-color: hsl(var(--hue) 90% 58% / 0)"/>
                     </radialGradient>
-                    <radialGradient id="lampRimGlow" cx="0.5" cy="0.5" r="0.5">
-                        <stop offset="0" stop-color="#fff6d6" stop-opacity="0.78"/>
-                        <stop offset="1" stop-color="#ffd87a" stop-opacity="0"/>
+                    <radialGradient id="luxPool" cx="0.5" cy="0.5" r="0.5">
+                        <stop offset="0" style="stop-color: hsl(var(--hue) 92% 68% / 0.45)"/>
+                        <stop offset="1" style="stop-color: hsl(var(--hue) 85% 55% / 0)"/>
                     </radialGradient>
                 </defs>
 
-                <!-- Slim designer arc pole -->
-                <path d="M98 618 L98 240 C98 178 128 150 190 150" stroke="url(#lampPole)" stroke-width="4.5" stroke-linecap="round"/>
-                <path d="M98 618 L98 240 C98 178 128 150 190 150" stroke="rgba(255,255,255,.22)" stroke-width="1" stroke-linecap="round"/>
+                <!-- Downward cone of light from the shade (revealed when lit) -->
+                <path class="lux-beam" d="M266 306 L372 250 L440 620 L170 620 Z" fill="url(#luxBeam)" style="filter: blur(10px)"/>
+                <ellipse class="lux-glow" cx="310" cy="590" rx="150" ry="24" fill="url(#luxPool)" style="filter: blur(8px)"/>
 
-                <!-- Minimalist flat base -->
-                <ellipse cx="98" cy="624" rx="56" ry="9" fill="url(#lampBase)"/>
-                <ellipse cx="98" cy="620" rx="40" ry="5" fill="#3a414c"/>
-                <rect x="94" y="606" width="8" height="14" rx="3" fill="url(#lampPole)"/>
+                <!-- Weighted minimalist desk base -->
+                <ellipse cx="112" cy="576" rx="72" ry="12" fill="#0b0b0e" stroke="rgba(255,255,255,.08)"/>
+                <ellipse cx="112" cy="572" rx="62" ry="9" fill="url(#luxMetal)"/>
+                <rect x="106" y="548" width="12" height="26" rx="4" fill="url(#luxMetal)"/>
 
-                <!-- Shade collar + brass accent -->
-                <rect x="182" y="148" width="16" height="26" rx="4" fill="url(#lampPole)"/>
-                <rect x="176" y="168" width="28" height="5" rx="2.5" fill="#c9a86a"/>
+                <!-- Articulated two-arm desk lamp -->
+                <path d="M112 548 L160 320" stroke="url(#luxMetal)" stroke-width="10" stroke-linecap="round"/>
+                <path d="M112 548 L160 320" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-linecap="round"/>
+                <path d="M160 320 L278 200" stroke="url(#luxMetal)" stroke-width="9" stroke-linecap="round"/>
+                <path d="M160 320 L278 200" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="160" cy="320" r="11" fill="#101014" stroke="url(#luxBrass)" stroke-width="2.5"/>
+                <circle cx="160" cy="320" r="3.5" fill="url(#luxBrass)"/>
+                <circle cx="278" cy="200" r="10" fill="#101014" stroke="url(#luxBrass)" stroke-width="2.5"/>
+                <circle cx="278" cy="200" r="3" fill="url(#luxBrass)"/>
 
-                <!-- Tapered designer shade (no exposed bulb) -->
-                <path class="lamp-shade" d="M190 172 C154 172 132 216 112 288 C150 302 230 302 268 288 C248 216 226 172 190 172 Z" fill="url(#lampShade)" stroke="rgba(226,232,240,.22)" stroke-width="1.2"/>
-                <path d="M190 178 C162 178 144 216 126 280" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-linecap="round"/>
-                <ellipse cx="190" cy="288" rx="78" ry="12" fill="#0e121a" stroke="url(#lampRim)" stroke-width="2.5"/>
-                <ellipse class="lamp-inner-glow" cx="190" cy="288" rx="70" ry="9" fill="url(#lampInnerGlow)"/>
-                <ellipse class="lamp-rim-glow" cx="190" cy="296" rx="88" ry="20" fill="url(#lampRimGlow)"/>
-                <ellipse class="lamp-shade-lit" cx="190" cy="288" rx="76" ry="11" stroke="#ffe6a3" stroke-width="1.5" opacity="0"/>
+                <!-- Tilted conical shade with warm inner glow -->
+                <g class="lux-svg-shade" transform="rotate(-28 278 200)">
+                    <rect x="270" y="194" width="16" height="20" rx="4" fill="url(#luxMetal)"/>
+                    <rect x="266" y="210" width="24" height="4" rx="2" fill="url(#luxBrass)"/>
+                    <path d="M278 212 C248 212 232 245 218 288 C248 300 308 300 338 288 C324 245 308 212 278 212 Z" fill="url(#luxShade)" stroke="rgba(255,255,255,.14)" stroke-width="1.2"/>
+                    <path d="M274 218 C252 222 238 250 228 282" stroke="rgba(255,255,255,.12)" stroke-width="1.8" stroke-linecap="round"/>
+                    <ellipse cx="278" cy="288" rx="60" ry="10" fill="#09090c" stroke="url(#luxBrass)" stroke-width="1.6"/>
+                    <ellipse class="lux-glow" cx="278" cy="288" rx="54" ry="7" fill="url(#luxInner)"/>
+                </g>
 
-                <!-- Pull chain with weighted accent knob -->
-                <g class="lamp-chain-group">
-                    <path d="M248 294 L248 416" stroke="#a9b2c0" stroke-width="1.5" stroke-dasharray="2 3"/>
-                    <circle cx="248" cy="424" r="8.5" fill="url(#lampPole)"/>
-                    <circle cx="248" cy="424" r="4" fill="#2b313b"/>
+                <!-- Clickable pull cord with weighted brass bead -->
+                <g id="cord" class="lamp-chain-group">
+                    <path d="M358 257 L358 368" stroke="url(#luxBrass)" stroke-width="1.6" stroke-dasharray="2 3"/>
+                    <circle cx="358" cy="377" r="9" fill="url(#luxBrass)"/>
+                    <circle cx="358" cy="377" r="3.5" fill="#141418"/>
                 </g>
             </svg>
         </button>
         <button type="button" class="lamp-hint" id="lampHint"><span class="dot"></span><span>Pull the lamp chain to turn on light</span></button>
     </div>
+    <div class="lamp-form-light" aria-hidden="true"></div>
     <div class="lamp-brand-strip" aria-hidden="true">
         <span class="pill">AI CallHub Secure Access</span>
     </div>
@@ -313,17 +323,37 @@
 (function () {
     var body = document.body;
     var pull = document.getElementById('lampPull');
+    var cord = document.getElementById('cord');
     var hint = document.getElementById('lampHint');
+    var hues = [45, 182, 345, 150, 220];
+    var hueIndex = hues.length - 1; // first pull lands on 45 (warm gold/amber)
+
+    function applyHue() {
+        body.style.setProperty('--hue', String(hues[hueIndex]));
+    }
     function setLit(on) {
+        body.classList.toggle('on', on);
         body.classList.toggle('lamp-lit', on);
         if (pull) {
             pull.setAttribute('aria-pressed', on ? 'true' : 'false');
             pull.setAttribute('aria-label', on ? 'Turn off light' : 'Turn on light');
         }
     }
-    // Always start with the dark screen on every visit/reload; click the lamp to reveal
+    // Always start with the dark screen and warm gold on every visit/reload
+    body.style.setProperty('--hue', '45');
     setLit(false);
-    function toggle(e){ if(e){ e.preventDefault(); e.stopPropagation(); } setLit(!body.classList.contains('lamp-lit')); }
+
+    function toggle(e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        hueIndex = (hueIndex + 1) % hues.length;
+        applyHue();
+        setLit(!body.classList.contains('on'));
+        if (cord) {
+            cord.classList.remove('pulling');
+            void cord.getBoundingClientRect();
+            cord.classList.add('pulling');
+        }
+    }
     if (pull) pull.addEventListener('click', toggle);
     if (hint) hint.addEventListener('click', toggle);
 
