@@ -190,14 +190,19 @@ const VOICE_STYLE = {
 // Map legacy UI values (alice/man/woman) to the new Kokoro TTS voices
 // so every existing agent automatically gets the new smooth voice.
 const VOICE_MAP = {
-    // Female‑mapped values
+    // Female-mapped values (UI option values + legacy aliases)
     alice: VOICE_STYLE.female,
     woman: VOICE_STYLE.female,
     female: VOICE_STYLE.female,
+    cindy: VOICE_STYLE.female,
+    quinn: VOICE_STYLE.female,
 
-    // Male‑mapped values
+    // Male-mapped values (UI option values + legacy aliases)
     man: VOICE_STYLE.male,
-    male: VOICE_STYLE.male
+    male: VOICE_STYLE.male,
+    nolan: VOICE_STYLE.male,
+    graham: VOICE_STYLE.male,
+    kurt: VOICE_STYLE.male
 };
 
 // Default voice when none is saved or recognized.
@@ -480,6 +485,7 @@ const parseWebhook = (body) => {
 };
 
 module.exports = {
+    DEFAULT_VOICE,
     API_BASE,
     getApiKey,
     getConnectionId,
