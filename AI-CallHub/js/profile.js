@@ -17,7 +17,35 @@ fetch("/api/profile", {
   document.getElementById("name").value = data.data.name;
 document.getElementById("email").value = data.data.email;
 document.getElementById("phone").value = data.data.phone || "";
-document.getElementById("company").value = data.data.company || "";
+  document.getElementById("company").value = data.data.company || "";
+
+  // Account summary strip
+  const planEl = document.getElementById("planValue");
+  if (planEl && data.data.plan) planEl.innerText = data.data.plan;
+  const statusEl = document.getElementById("statusValue");
+  if (statusEl && data.data.subscriptionStatus) statusEl.innerText = data.data.subscriptionStatus;
+  const sinceEl = document.getElementById("memberSinceValue");
+  if (sinceEl && data.data.createdAt) {
+    const d = new Date(data.data.createdAt);
+    if (!isNaN(d.getTime())) sinceEl.innerText = d.toLocaleDateString();
+  }
+
+  // Avatar: show profile image if set, else the first letter of the name.
+  const avatar = document.getElementById("profileAvatar");
+  if (avatar) {
+    if (data.data.profileImage) {
+      const img = document.createElement("img");
+      img.src = data.data.profileImage;
+      img.alt = "Profile";
+      img.className = "w-full h-full object-cover";
+      avatar.innerHTML = "";
+      avatar.appendChild(img);
+    } else {
+      const initials = String(data.data.name || "?").trim().charAt(0).toUpperCase();
+      const initialsEl = document.getElementById("profileAvatarInitials");
+      if (initialsEl) initialsEl.textContent = initials;
+    }
+  }
 
 })
 .catch(err => {
