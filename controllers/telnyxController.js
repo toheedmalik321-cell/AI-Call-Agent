@@ -14,9 +14,12 @@ const audit = require("../services/auditService");
 
 const activeCalls = new Map();
 
+// Avoid generic words like "stop" or "disconnect": customers say things like
+// "call disconnect ho rahi hai" or "stop by the office" and must not be hung up.
 const END_WORDS = [
     "bye", "goodbye", "good bye", "see you", "that's all", "thanks bye",
-    "thank you bye", "end call", "hang up", "hangup", "disconnect", "stop"
+    "thank you bye", "end call", "end the call", "hang up", "hangup",
+    "close the call"
 ];
 
 const START_PROMPT = `You are starting a new phone conversation with a customer.
@@ -32,10 +35,10 @@ Important instructions:
 // gaps after the agent finishes speaking.
 const estimateSpeakMs = (text) => {
     const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
-    // Fallback only when `call.speak.ended` is delayed. ~280ms/word matches
-    // natural pacing without cutting off the end of a sentence or leaving
-    // seconds of dead air afterwards.
-    return Math.min(7000, Math.max(700, words * 280 + 300));
+    // Kokoro TTS speaks at ~145 wpm (~415ms/word) plus TTS generation and
+    // network delivery. `call.speak.ended` normally clears this earlier; this
+    // is only the fallback when that webhook is delayed.
+    return Math.min(12000, Math.max(1500, words * 380 + 700));
 };
 
 const markSpeaking = (ctx, text) => {
@@ -44,7 +47,11 @@ const markSpeaking = (ctx, text) => {
 
 const clearSpeaking = (callControlId) => {
     for (const value of activeCalls.values()) {
-        if (value.callControlId === callControlId) value.speakingUntil = 0;
+        if (value.callControlId === callControlId) {
+            // Small tail absorbs the last audio frame + line echo after Telnyx
+            // reports the speak action ended.
+            value.speakingUntil = Date.now() + 300;
+        }
     }
 };
 
@@ -516,7 +523,7 @@ const onAnswered = async (evt) => {
         // Speak the greeting, then open the media stream for STT. `voice` is
         // the agent's saved choice mapped to a valid Telnyx provider voice.
         const greetingCtx = activeCalls.get(streamId);
-        if (greetingCtx) greetingCtx.speakingUntil = Date.now() + 5000;
+        if (greetingCtx) greetingCtx.speakingUntil = Date.now() + 8000;
         try {
             await telnyx.sendSpeak(evt.callControlId, greeting, voice);
             // Start the fallback timer when TTS actually begins, not before the
@@ -835,9 +842,12 @@ const processTurn = async (text, ctx) => {
                 duration
             });
 
-            // Mute inbound echo while the TTS request is in flight, then start
-            // the accurate fallback timer once Telnyx has accepted the audio.
-            ctx.speakingUntil = Date.now() + 5000;
+            // Keep a short mute only while the TTS request is in flight. Do NOT
+            // sleep for the previous reply's full duration here: that locked the
+            // WebSocket turn processor and made the app look deaf after 2 turns.
+            // Customer audio arriving during this window is buffered by the
+            // media-stream handler and processed once the AI finishes speaking.
+            ctx.speakingUntil = Date.now() + 6000;
             const speakStartedAt = Date.now();
             try {
                 await telnyx.sendSpeak(callControlId, aiReply, voice);

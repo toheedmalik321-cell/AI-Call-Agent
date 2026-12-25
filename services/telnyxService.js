@@ -249,18 +249,37 @@ const sendSpeak = async (callControlId, text, voice) => {
     if (!payload) return { skipped: true };
 
     // Telnyx Call Control speak expects `payload` + `payload_type:"text"` and a
-    // valid provider voice id. The old text/voice="female"/payload_type="none"
-    // shape produced no audible audio.
+    // valid provider voice id. Do NOT pass stop:"current": an overlapping turn
+    // would cancel the previous reply mid-sentence (callers heard cut-off AI
+    // lines like "Good morning! It is great to have you with").
     const body = {
         payload,
         payload_type: "text",
         voice: resolveVoice(voice),
-        language: process.env.TELNYX_TTS_LANGUAGE || "en-US",
-        stop: "current"
+        language: process.env.TELNYX_TTS_LANGUAGE || "en-US"
     };
 
-
-    const result = await api("POST", `/calls/${callControlId}/actions/speak`, body);
+    let result = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+            result = await api("POST", `/calls/${callControlId}/actions/speak`, body);
+            break;
+        } catch (err) {
+            // 90045 / 409 = a previous TTS action is still in progress. Telnyx
+            // rejects overlapping speak commands instead of queueing them; wait
+            // and retry so the AI never silently loses a reply after turn 2.
+            const busy =
+                String(err.code) === "90045" ||
+                err.status === 409 ||
+                /in progress|already (?:in|being)|busy/i.test(err.message || "");
+            if (attempt < 3 && busy) {
+                console.warn("[telnyx] speak busy, retrying in 1200ms:", err.message);
+                await new Promise((r) => setTimeout(r, 1200));
+                continue;
+            }
+            throw err;
+        }
+    }
     console.log("Telnyx speak sent:", {
         callControlId,
         voice: body.voice,

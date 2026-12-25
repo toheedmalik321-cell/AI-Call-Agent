@@ -66,6 +66,8 @@ const attachWebSocket = (server) => {
         let streamId = null;
         let ctx = null;
         let chunks = [];
+        let tailChunks = []; // customer speech captured while AI was still speaking
+        let tailTimer = null;
         let lastVoiceAt = 0;
         let silenceStartedAt = 0;
         let processing = false;
@@ -166,29 +168,70 @@ const attachWebSocket = (server) => {
             return sum / n;
         };
 
+        let tailVoiceFrames = 0;
+
+        const resetTurnState = () => {
+            if (tailTimer) { clearTimeout(tailTimer); tailTimer = null; }
+            chunks = [];
+            tailChunks = [];
+            tailVoiceFrames = 0;
+            voiceFrames = 0;
+            silenceStartedAt = 0;
+            turnStartedAt = 0;
+            lastVoiceAt = 0;
+            pendingFlush = false;
+        };
+
+        // Customer speech captured while the AI was speaking is NEVER dropped.
+        // Wait for the AI's speak window to end, then feed those frames back
+        // into normal turn detection so barge-in / fast replies still work.
+        const scheduleTailFlush = (waitMs) => {
+            if (tailTimer || tailVoiceFrames < 6) return;
+            tailTimer = setTimeout(() => {
+                tailTimer = null;
+                if (ended || controller.isEnded(ctx)) { resetTurnState(); return; }
+                if (controller.isSpeaking(ctx)) {
+                    scheduleTailFlush(Math.max(300, (ctx.speakingUntil || 0) - Date.now() + 300));
+                    return;
+                }
+                if (tailVoiceFrames < 6) { tailChunks = []; tailVoiceFrames = 0; return; }
+                const merged = tailChunks.concat(chunks)
+                    .sort((a, b) => (a.seq - b.seq) || (a.ts - b.ts))
+                    .slice(-300);
+                chunks = merged;
+                voiceFrames = Math.max(voiceFrames, tailVoiceFrames);
+                tailChunks = [];
+                tailVoiceFrames = 0;
+                lastVoiceAt = Date.now();
+                silenceStartedAt = Date.now();
+                dbg("buffered customer speech released chunks=" + chunks.length);
+                flushTurn("after-speech").catch(() => {});
+            }, Math.max(100, waitMs));
+        };
+
         const flushTurn = async (reason) => {
             if (ended || controller.isEnded(ctx)) {
-                chunks = [];
+                resetTurnState();
                 return;
             }
-            // Keep only a short tail of audio arriving while the previous turn
-            // is still being processed. Older frames are stale and would cause
-            // out-of-order, delayed replies and queue buildup.
+            // Serialize turns: never let two STT/LLM/speak pipelines overlap on
+            // the same call (Telnyx rejects overlapping speak with 90045).
             if (processing) {
                 pendingFlush = true;
-                if (chunks.length > 60) chunks = chunks.slice(-60);
+                if (chunks.length > 200) chunks = chunks.slice(-200);
                 return;
             }
-            if (!ctx || chunks.length < 4 || voiceFrames < 4) {
+            if (!ctx || chunks.length < 4 || voiceFrames < 6) {
                 dbg("skip flush " + reason + " chunks=" + chunks.length + " voiced=" + voiceFrames + " ctx=" + !!ctx);
                 chunks = [];
                 silenceStartedAt = 0;
                 voiceFrames = 0;
+                pendingFlush = false;
                 return;
             }
 
             // Telnyx does not guarantee media frame order. Sort before building
-            // the WAV so Gemini hears words in the right sequence.
+            // the WAV so STT hears words in the right sequence.
             const ordered = chunks.slice().sort(
                 (a, b) => (a.seq - b.seq) || (a.ts - b.ts)
             );
@@ -196,7 +239,7 @@ const attachWebSocket = (server) => {
             // the customer's actual speech instead of up to 9s of line hiss.
             let lastVoiced = -1;
             for (let i = ordered.length - 1; i >= 0; i--) {
-                if (rms16(ordered[i].buf) > 260) { lastVoiced = i; break; }
+                if (rms16(ordered[i].buf) > 240) { lastVoiced = i; break; }
             }
             const trimmed = lastVoiced >= 0 ? ordered.slice(0, Math.min(ordered.length, lastVoiced + 11)) : ordered;
             const pcm = trimmed.map((f) => f.buf);
@@ -224,11 +267,22 @@ const attachWebSocket = (server) => {
             } finally {
                 processing = false;
                 await persistDebug();
-                // If the AI just started speaking, queued frames are stale/TTS
-                // echo — drop them instead of queuing a delayed reply.
-                if (pendingFlush && !ended && !controller.isEnded(ctx) &&
-                    !controller.isSpeaking(ctx) && chunks.length >= 4 && voiceFrames >= 4) {
-                    await flushTurn("queued");
+                if (ended || controller.isEnded(ctx)) { resetTurnState(); return; }
+                // Anything captured during STT/LLM/TTS belongs to the next turn.
+                if (controller.isSpeaking(ctx)) {
+                    tailChunks = chunks.concat(tailChunks).slice(-180);
+                    tailVoiceFrames += voiceFrames;
+                    chunks = [];
+                    voiceFrames = 0;
+                    pendingFlush = false;
+                    scheduleTailFlush(Math.max(300, (ctx.speakingUntil || 0) - Date.now() + 300));
+                } else if (pendingFlush && chunks.length >= 4 && voiceFrames >= 6 && lastVoiceAt) {
+                    const debounce = Math.max(0, 500 - (Date.now() - lastVoiceAt));
+                    setTimeout(() => {
+                        if (!ended && !controller.isEnded(ctx) && !controller.isSpeaking(ctx)) {
+                            flushTurn("queued").catch(() => {});
+                        }
+                    }, debounce);
                 } else {
                     chunks = [];
                     voiceFrames = 0;
@@ -329,26 +383,23 @@ const attachWebSocket = (server) => {
                     }
                     mediaFrames++;
 
+                    const mediaObj = event.media || event.audio || {};
+                    const track = String(mediaObj.track || "").toLowerCase();
+                    const seq = Number(mediaObj.sequence_number != null ? mediaObj.sequence_number : (event.sequence_number != null ? event.sequence_number : 0)) || 0;
+                    const ts = Number(mediaObj.timestamp != null ? mediaObj.timestamp : (event.timestamp != null ? event.timestamp : 0)) || 0;
+
                     if (mediaFrames <= 2) {
-                        dbg("frame " + mediaFrames + " track=" + String((event.media && event.media.track) || "") + " rms=" + Math.round(rms16(buf)));
+                        dbg("frame " + mediaFrames + " track=" + track + " rms=" + Math.round(rms16(buf)));
                     }
-                    // Keep a local copy for fallback recording (inbound/customer audio).
+                    // Only customer (inbound) audio goes to STT and fallback
+                    // recording. If Telnyx falls back to both_tracks, outbound
+                    // TTS would otherwise be transcribed as fake customer turns.
+                    if (track === "outbound") return;
+
                     if (recordBytes < RECORD_MAX) {
                         recordChunks.push(Buffer.from(buf));
                         recordBytes += buf.length;
                     }
-
-                    // Pause STT turn detection while AI speaks (prevents self-interrupt
-                    // via stop:"current"). Keep turn state intact so the customer's next
-                    // words are captured immediately after speak.ended clears.
-                    if (controller.isSpeaking(ctx) || controller.isEnded(ctx)) {
-                        silenceStartedAt = 0;
-                        return;
-                    }
-
-                    const mediaObj = event.media || event.audio || {};
-                    const seq = Number(mediaObj.sequence_number != null ? mediaObj.sequence_number : (event.sequence_number != null ? event.sequence_number : 0)) || 0;
-                    const ts = Number(mediaObj.timestamp != null ? mediaObj.timestamp : (event.timestamp != null ? event.timestamp : 0)) || 0;
 
                     // Adaptive energy gate on decoded 16-bit PCM. Line hiss and
                     // background noise raise the floor, so noise never becomes a
@@ -361,7 +412,24 @@ const attachWebSocket = (server) => {
                     // Lower gate so soft Urdu/Roman Urdu consonants are not
                     // dropped before STT while line hiss (~8 rms) stays muted.
                     const voiceThreshold = Math.max(260, noiseFloor * 2.2);
-                    if (level > voiceThreshold) {
+                    const isVoice = level > voiceThreshold;
+
+                    // Buffer customer speech during AI audio instead of dropping
+                    // it. Once call.speak.ended (or the fallback timer) clears
+                    // the mute, those words are replayed into turn detection.
+                    if (controller.isSpeaking(ctx)) {
+                        if (isVoice) {
+                            if (tailChunks.length < 180) tailChunks.push({ seq, ts, buf });
+                            tailVoiceFrames++;
+                            scheduleTailFlush(Math.max(300, (ctx.speakingUntil || 0) - now + 300));
+                        } else if (tailChunks.length && tailChunks.length < 180) {
+                            tailChunks.push({ seq, ts, buf }); // trailing silence
+                        }
+                        return;
+                    }
+                    if (controller.isEnded(ctx)) return;
+
+                    if (isVoice) {
                         if (!lastVoiceAt) {
                             turnStartedAt = now;
                             voiceFrames = 0;
@@ -369,10 +437,10 @@ const attachWebSocket = (server) => {
                         lastVoiceAt = now;
                         silenceStartedAt = 0;
                         voiceFrames++;
-                        if (chunks.length < 450) chunks.push({ seq, ts, buf });
+                        if (chunks.length < 300) chunks.push({ seq, ts, buf });
                     } else if (lastVoiceAt) {
                         if (!silenceStartedAt) silenceStartedAt = now;
-                        if (chunks.length < 450) chunks.push({ seq, ts, buf }); // trailing silence
+                        if (chunks.length < 300) chunks.push({ seq, ts, buf }); // trailing silence
                     }
 
                     // Short, time-based cap. The old byte cap was ~24s for 8-bit
@@ -387,7 +455,7 @@ const attachWebSocket = (server) => {
                     // phrase. VAD stop events still flush sooner when Telnyx
                     // reports a definite end of speech.
                     const silenceMs = silenceStartedAt ? (now - silenceStartedAt) : 0;
-                    if (chunks.length >= 4 && voiceFrames >= 4 && lastVoiceAt && silenceMs > 550) {
+                    if (chunks.length >= 4 && voiceFrames >= 6 && lastVoiceAt && silenceMs > 550) {
                         await flushTurn("silence");
                     }
                 }
@@ -412,6 +480,8 @@ const attachWebSocket = (server) => {
             console.log("Telnyx media-stream socket closed", code, "stream=", streamId || "");
             dbg("socket closed code=" + code + " frames=" + mediaFrames);
             await flushTurn("close").catch(() => {});
+            ended = true;
+            resetTurnState();
 
             // Fallback: if Telnyx native recording never arrived, save the
             // inbound (customer) audio we captured from the media stream.
