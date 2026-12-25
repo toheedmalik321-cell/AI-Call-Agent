@@ -87,19 +87,21 @@ const api = async (method, path, body) => {
 // Outbound call (browser -> customer phone)
 // ==========================================
 
-const makeOutboundCall = async ({ to, from, userId, callId, agentId }) => {
+const makeOutboundCall = async ({ to, from, userId, callId, agentId, previewVoice }) => {
     // Create Call (POST /v2/calls) does NOT accept `custom_headers` - that field
     // is only valid on call control commands (answer, refer, etc.). Telnyx
     // echoes `client_state` back on every webhook, so use a base64 JSON blob
     // to carry our user/call correlation instead.
-    const clientState = Buffer.from(
-        JSON.stringify({
-            userId: String(userId || ""),
-            callId: String(callId || ""),
-            agentId: String(agentId || "")
-        }),
-        "utf8"
-    ).toString("base64");
+    const state = {
+        userId: String(userId || ""),
+        callId: String(callId || ""),
+        agentId: String(agentId || "")
+    };
+    if (previewVoice) {
+        state.preview = true;
+        state.voice = previewVoice;
+    }
+    const clientState = Buffer.from(JSON.stringify(state), "utf8").toString("base64");
 
     const body = {
         connection_id: getConnectionId(),
@@ -242,6 +244,44 @@ const resolveVoice = (voice) => {
     // Old provider IDs (Polly/NaturalHD/Ultra): keep the intended gender.
     if (/matthew|male|nolan|graham|kurt|am_/i.test(raw)) return VOICE_STYLE.male;
     return DEFAULT_VOICE;
+};
+
+// Live catalog straight from Telnyx: GET /v2/text-to-speech/voices
+// Used by the in-app Voice Library so users can see exactly which voices exist
+// on their own Telnyx account (including every KokoroTTS voice).
+const listVoices = async ({ provider = "telnyx", language = "en-US", modelId = "KokoroTTS", search = "", limit = 150 } = {}) => {
+    const params = new URLSearchParams();
+    if (provider) params.set("provider", provider);
+    const json = await api("GET", "/text-to-speech/voices?" + params.toString());
+    let voices = Array.isArray(json && json.voices) ? json.voices : [];
+    const q = String(search || "").trim().toLowerCase();
+
+    // The live endpoint returns the entire account catalog (~1400 voices) and
+    // ignores filter params, so filter defensively on our side.
+    voices = voices.filter((v) => {
+        if (!v || !v.id || v.hosted === false || v.deprecated) return false;
+        if (provider && String(v.provider || "") !== provider) return false;
+        if (language && String(v.language || "") !== language) return false;
+        if (modelId && String(v.model_id || "") !== modelId) return false;
+        if (q) {
+            return [v.id, v.name, v.label, v.accent, v.language, v.gender, v.model_id]
+                .some((field) => String(field || "").toLowerCase().includes(q));
+        }
+        return true;
+    });
+
+    const max = Math.min(300, Math.max(1, Number(limit) || 150));
+    return voices.slice(0, max).map((v) => ({
+        id: String(v.id),
+        name: String(v.name || v.id),
+        label: String(v.label || ""),
+        gender: String(v.gender || ""),
+        language: String(v.language || ""),
+        accent: String(v.accent || ""),
+        modelId: String(v.model_id || ""),
+        provider: String(v.provider || ""),
+        kokoro: String(v.model_id || "") === "KokoroTTS"
+    }));
 };
 
 const sendSpeak = async (callControlId, text, voice) => {
@@ -593,5 +633,6 @@ module.exports = {
     sendMediaStreamStop,
     buildWavBase64,
     transcribeGemini,
-    parseWebhook
+    parseWebhook,
+    listVoices
 };

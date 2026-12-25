@@ -18,6 +18,11 @@ const recordingService = require("../services/recordingService");
 // Browser UI -> start an outbound Telnyx call
 router.post("/telnyx/start-call", auth, callLimiter, controller.startCall);
 
+router.post("/telnyx/voice-preview", auth, callLimiter, controller.voicePreview);
+
+// Live voice catalog from the user's own Telnyx account
+router.get("/api/telnyx/voices", auth, controller.getVoices);
+
 // Browser UI -> live delivery status and reason for recent call attempts
 router.get("/telnyx/call-status", auth, controller.callStatus);
 

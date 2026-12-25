@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Agent = require("../models/agent");
 const Call = require("../models/call");
+const User = require("../models/user");
 const { generateAIResponse, extractCallInsights, normalizeRole } = require("../services/aiService");
 const telnyx = require("../services/telnyxService");
 const recordingService = require("../services/recordingService");
@@ -312,6 +313,111 @@ const startCall = async (req, res) => {
 };
 
 // ==========================================
+// Voice Preview (exact Telnyx Kokoro sample on the user's own phone)
+// Telnyx does not expose a standalone TTS download endpoint on this account,
+// so the only way to hear the real hosted voice is a short callback that
+// speaks a fixed sample and hangs up automatically (no AI conversation).
+// ==========================================
+
+const voicePreview = async (req, res) => {
+    try {
+        if (!telnyx.hasTelnyx()) {
+            return res.status(404).json({
+                success: false,
+                code: "NO_TELNYX",
+                message: "Telnyx not configured yet"
+            });
+        }
+
+        const voice = telnyx.resolveVoice((req.body && req.body.voice) || "");
+        const user = await User.findById(req.user.id).select("phone").lean();
+
+        let to = String((req.body && req.body.to) || "").replace(/[\s()\-]/g, "");
+        if (to.startsWith("00")) to = "+" + to.slice(2);
+        if (to && !to.startsWith("+")) {
+            if (/^03\d{9}$/.test(to)) to = "+92" + to.slice(1);
+            else if (/^3\d{9}$/.test(to)) to = "+92" + to;
+            else if (/^1\d{10}$/.test(to)) to = "+1" + to;
+            else to = "+" + to;
+        }
+        if (!to) to = String((user && user.phone) || "").trim();
+        if (!to) to = process.env.MY_PHONE_NUMBER || "";
+
+        if (!/^\+[1-9]\d{6,14}$/.test(to)) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter your mobile number to hear the voice preview, e.g. +923001234567"
+            });
+        }
+
+        const quota = await usageService.checkCallQuota(req.user.id);
+        if (!quota.allowed) {
+            return res.status(402).json({
+                success: false,
+                code: "MINUTE_LIMIT_REACHED",
+                message: quota.message
+            });
+        }
+
+        // Remember the preview number so the user never has to type it again.
+        if (user && user.phone !== to) {
+            await User.findByIdAndUpdate(req.user.id, { phone: to }).catch(() => {});
+        }
+
+        const result = await telnyx.makeOutboundCall({
+            to,
+            from: process.env.TELNYX_PHONE_NUMBER,
+            userId: req.user.id,
+            callId: "",
+            agentId: "",
+            previewVoice: voice
+        });
+
+        console.log("Telnyx voice preview created:", result.call_control_id || "", voice);
+        return res.json({
+            success: true,
+            message: "Calling " + to + " with " + voice,
+            voice,
+            to
+        });
+    } catch (err) {
+        console.error("Telnyx voice-preview error:", err.message);
+        return res.status(500).json({
+            success: false,
+            message: "Could not start voice preview: " + (err.message || "Unknown error")
+        });
+    }
+};
+
+// Live Telnyx voice catalog for the in-app Voice Library
+const getVoices = async (req, res) => {
+    try {
+        if (!telnyx.hasTelnyx()) {
+            return res.status(404).json({
+                success: false,
+                code: "NO_TELNYX",
+                message: "Telnyx not configured yet"
+            });
+        }
+        const q = req.query || {};
+        const voices = await telnyx.listVoices({
+            provider: q.provider != null ? String(q.provider) : "telnyx",
+            language: q.language != null ? String(q.language) : "en-US",
+            modelId: q.modelId != null ? String(q.modelId) : "KokoroTTS",
+            search: q.search ? String(q.search) : "",
+            limit: q.limit ? Number(q.limit) : 150
+        });
+        return res.json({ success: true, total: voices.length, data: voices });
+    } catch (err) {
+        console.error("Telnyx voice catalog error:", err.message);
+        return res.status(500).json({
+            success: false,
+            message: "Could not load Telnyx voices: " + (err.message || "Unknown error")
+        });
+    }
+};
+
+// ==========================================
 // Incoming webhook (call events)
 // ==========================================
 
@@ -385,6 +491,26 @@ const onProgress = async (evt) => {
 
 const onAnswered = async (evt) => {
     try {
+        // Voice preview callback: play a short exact-Kokoro sample and hang up.
+        // No agent lookup, no AI generation, no stream, no call record.
+        if (evt.clientState && evt.clientState.preview) {
+            const voice = telnyx.resolveVoice(evt.clientState.voice || "");
+            const sample =
+                "Hello! This is a voice sample from AI CallHub. " +
+                "Our goal is to make every customer conversation warm, clear, and effortless. " +
+                "How can I help you today? Thank you for listening.";
+            console.log("Telnyx voice preview answered:", evt.callControlId, voice);
+            try {
+                await telnyx.sendSpeak(evt.callControlId, sample, voice);
+            } catch (speakErr) {
+                console.error("Telnyx voice preview speak error:", speakErr.message);
+            }
+            const words = sample.split(/\s+/).length;
+            const waitMs = Math.min(18000, Math.max(6000, words * 420 + 1800));
+            setTimeout(() => telnyx.sendHangup(evt.callControlId).catch(() => {}), waitMs);
+            return;
+        }
+
         // `client_state` is the supported carrier for Create Call correlation.
         // Custom headers are kept as a fallback for older/command-based calls.
         const userId =
@@ -543,6 +669,9 @@ const onAnswered = async (evt) => {
 
 const onHangup = async (evt, forcedFailure = false) => {
     try {
+        // Preview callbacks are not customer calls; never log them as failures.
+        if (evt.clientState && evt.clientState.preview) return;
+
         // Find the call by call-control id and finish any open session
         // Prefer the answered record with the transcript over an empty duplicate.
         const call = await Call.findOne({
@@ -872,6 +1001,8 @@ module.exports = {
     isSpeaking,
     isEnded,
     startCall,
+    voicePreview,
+    getVoices,
     callStatus,
     webhook,
     onAnswered,
