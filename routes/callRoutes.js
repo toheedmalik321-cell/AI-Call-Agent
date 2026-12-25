@@ -7,6 +7,7 @@ const validateObjectId = require("../middlewares/validateObjectId");
 const {
   createCall,
   getCalls,
+  getRecentNumbers,
   getCallById,
   updateCall,
   deleteCall,
@@ -21,6 +22,8 @@ router.delete("/api/calls", auth, deleteAllCalls);
 router.post("/api/calls", auth, createCall);
 
 router.get("/api/calls", auth, getCalls);
+
+router.get("/api/calls/recent-numbers", auth, getRecentNumbers);
 
 router.get("/api/calls/:id/recording", auth, validateObjectId(), streamRecording);
 

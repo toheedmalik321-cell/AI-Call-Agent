@@ -101,7 +101,14 @@ if (form) {
 
             const data = await response.json().catch(() => ({}));
 
+            if (response.status === 401) {
+                localStorage.removeItem("token");
+                window.location.href = "/login";
+                return;
+            }
+
             if (response.ok && data.success) {
+                if (window.RecentNumbers) window.RecentNumbers.remember(phoneNumber);
                 toast(data.message || "Call record saved", "success");
                 window.location.href = "/calls";
             } else {

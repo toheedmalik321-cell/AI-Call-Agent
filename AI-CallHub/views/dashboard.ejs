@@ -216,6 +216,7 @@
                 </select>
 
                 <input id="callTo" type="tel" inputmode="tel" autocomplete="tel"
+                    data-recent-numbers-input
                     placeholder="+92 300 1234567 or 03001234567"
                     aria-label="Destination phone number"
                     class="w-full sm:w-56 px-4 py-3 rounded-xl bg-slate-900/70
@@ -234,6 +235,12 @@
                 </button>
             </div>
 
+        </div>
+
+        <!-- RECENT NUMBERS (one-click redial) -->
+        <div id="recentNumbersBar" class="flex flex-wrap items-center gap-2 mb-6">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Recent numbers</span>
+            <div id="recentNumbersList" data-recent-numbers-list class="flex flex-wrap items-center gap-2"></div>
         </div>
 
         <!-- LIVE CALL STATUS -->
@@ -565,7 +572,8 @@
 </div>
 
 <script src="/js/toast.js"></script>
-<script src="/js/dashboard.js"></script>
+<script src="/js/dashboard.js?v=202612253"></script>
+<script src="/js/recentNumbers.js?v=202612253"></script>
 <script src="/js/app-premium.js?v=2"></script>
 
 </body>

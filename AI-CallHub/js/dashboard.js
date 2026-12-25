@@ -727,6 +727,10 @@ if (startCallBtn) {
             if (res.ok && data && data.success) {
 
                 const destination = to || "your saved number";
+                if (to && window.RecentNumbers) {
+                    window.RecentNumbers.remember(to);
+                    window.RecentNumbers.refresh().catch(() => {});
+                }
                 showToast("Calling " + destination + " via Telnyx...", "success");
                 setStatus("Initiating outbound call to " + destination + "...", "initiating");
                 startCallStatusPolling();

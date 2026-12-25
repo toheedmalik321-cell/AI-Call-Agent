@@ -53,8 +53,9 @@
                 </div>
                 <div>
                     <label for="phoneNumber" class="block mb-2 text-sm font-semibold text-slate-200">Phone Number <span class="text-red-300">*</span></label>
-                    <input id="phoneNumber" type="tel" inputmode="tel" placeholder="+92 300 1234567" class="w-full rounded-xl bg-white/[0.035] border border-white/10 px-4 py-3.5 text-white placeholder:text-slate-500 outline-none focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/10" required>
-                    <p class="text-xs text-slate-500 mt-2">Customer phone number for this record.</p>
+                    <input id="phoneNumber" type="tel" inputmode="tel" data-recent-numbers-input placeholder="+92 300 1234567" class="w-full rounded-xl bg-white/[0.035] border border-white/10 px-4 py-3.5 text-white placeholder:text-slate-500 outline-none focus:border-teal-500/60 focus:ring-2 focus:ring-teal-500/10" required>
+                    <div data-recent-numbers-list class="flex flex-wrap items-center gap-2 mt-2"></div>
+                    <p class="text-xs text-slate-500 mt-2">Customer phone number for this record. Tap a recent number to reuse it.</p>
                 </div>
             </div>
 
@@ -119,7 +120,8 @@
 
 <script src="/js/auth.js"></script>
 <script src="/js/toast.js"></script>
-<script src="/js/addCall.js"></script>
+<script src="/js/recentNumbers.js?v=202612253"></script>
+<script src="/js/addCall.js?v=202612253"></script>
 <script src="/js/app-premium.js"></script>
 </body>
 </html>

@@ -184,6 +184,62 @@ const getCalls = async (req, res) => {
 };
 
 // ===================================
+// Recent Dialed Numbers (one-click redial)
+// Returns distinct phone numbers from the signed-in user's call history,
+// newest first, so customers don't have to retype the number on every call.
+// ===================================
+
+const getRecentNumbers = async (req, res) => {
+
+    try {
+
+        const rows = await Call.aggregate([
+
+            {
+                $match: {
+                    user: new mongoose.Types.ObjectId(req.user.id),
+                    phoneNumber: { $type: "string", $ne: "" }
+                }
+            },
+
+            { $sort: { createdAt: -1 } },
+
+            {
+                $group: {
+                    _id: "$phoneNumber",
+                    customerName: { $first: "$customerName" },
+                    lastCalledAt: { $first: "$createdAt" },
+                    callCount: { $sum: 1 }
+                }
+            },
+
+            { $sort: { lastCalledAt: -1 } },
+
+            { $limit: 8 },
+
+            {
+                $project: {
+                    _id: 0,
+                    phoneNumber: "$_id",
+                    customerName: 1,
+                    lastCalledAt: 1,
+                    callCount: 1
+                }
+            }
+
+        ]);
+
+        res.status(200).json({ success: true, data: rows });
+
+    } catch (err) {
+
+        res.status(500).json({ success: false, message: err.message });
+
+    }
+
+};
+
+// ===================================
 // Get Single Call
 // ===================================
 
@@ -493,6 +549,8 @@ module.exports = {
     createCall,
 
     getCalls,
+
+    getRecentNumbers,
 
     getCallById,
 
