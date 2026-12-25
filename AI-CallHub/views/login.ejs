@@ -98,75 +98,67 @@
             <div class="lamp-floor-pool"></div>
         </div>
         <button type="button" class="lamp-pull" id="lampPull" aria-label="Turn on light" aria-pressed="false">
-            <svg class="lamp-svg" viewBox="0 0 440 640" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <svg class="lamp-svg" viewBox="0 0 240 660" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <defs>
-                    <linearGradient id="luxMetal" x1="90" y1="200" x2="280" y2="580" gradientUnits="userSpaceOnUse">
+                    <linearGradient id="luxMetal" x1="112" y1="190" x2="112" y2="630" gradientUnits="userSpaceOnUse">
                         <stop offset="0" stop-color="#33333a"/>
                         <stop offset="0.5" stop-color="#1b1b20"/>
                         <stop offset="1" stop-color="#0e0e12"/>
                     </linearGradient>
-                    <linearGradient id="luxShade" x1="220" y1="210" x2="340" y2="300" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stop-color="#292930"/>
-                        <stop offset="0.5" stop-color="#16161b"/>
-                        <stop offset="1" stop-color="#0a0a0d"/>
-                    </linearGradient>
-                    <linearGradient id="luxBrass" x1="260" y1="190" x2="360" y2="380" gradientUnits="userSpaceOnUse">
+                    <linearGradient id="luxBrass" x1="180" y1="190" x2="200" y2="430" gradientUnits="userSpaceOnUse">
                         <stop offset="0" style="stop-color: hsl(var(--hue) 90% 78%)"/>
                         <stop offset="0.5" style="stop-color: hsl(var(--hue) 75% 58%)"/>
                         <stop offset="1" style="stop-color: hsl(var(--hue) 65% 42%)"/>
                     </linearGradient>
-                    <linearGradient id="luxBeam" x1="320" y1="275" x2="320" y2="620" gradientUnits="userSpaceOnUse">
+                    <linearGradient id="luxBeam" x1="150" y1="232" x2="150" y2="640" gradientUnits="userSpaceOnUse">
                         <stop offset="0" style="stop-color: hsl(var(--hue) 98% 82% / 0.62)"/>
-                        <stop offset="0.35" style="stop-color: hsl(var(--hue) 92% 66% / 0.30)"/>
-                        <stop offset="0.75" style="stop-color: hsl(var(--hue) 85% 55% / 0.08)"/>
+                        <stop offset="0.4" style="stop-color: hsl(var(--hue) 92% 66% / 0.32)"/>
+                        <stop offset="0.8" style="stop-color: hsl(var(--hue) 85% 55% / 0.09)"/>
                         <stop offset="1" style="stop-color: hsl(var(--hue) 85% 55% / 0)"/>
                     </linearGradient>
-                    <radialGradient id="luxInner" cx="0.5" cy="0.5" r="0.5">
+                    <radialGradient id="luxUnderGlow" cx="0.5" cy="0.5" r="0.5">
                         <stop offset="0" style="stop-color: hsl(var(--hue) 100% 94% / 0.95)"/>
                         <stop offset="0.5" style="stop-color: hsl(var(--hue) 95% 72% / 0.7)"/>
                         <stop offset="1" style="stop-color: hsl(var(--hue) 90% 58% / 0)"/>
                     </radialGradient>
-                    <radialGradient id="luxPool" cx="0.5" cy="0.5" r="0.5">
-                        <stop offset="0" style="stop-color: hsl(var(--hue) 92% 68% / 0.45)"/>
+                    <radialGradient id="luxFloorGlow" cx="0.5" cy="0.5" r="0.5">
+                        <stop offset="0" style="stop-color: hsl(var(--hue) 92% 68% / 0.4)"/>
                         <stop offset="1" style="stop-color: hsl(var(--hue) 85% 55% / 0)"/>
                     </radialGradient>
                 </defs>
 
-                <!-- Downward cone of light from the shade (revealed when lit) -->
-                <path class="lux-beam" d="M266 306 L372 250 L440 620 L170 620 Z" fill="url(#luxBeam)" style="filter: blur(10px)"/>
-                <ellipse class="lux-glow" cx="310" cy="590" rx="150" ry="24" fill="url(#luxPool)" style="filter: blur(8px)"/>
+                <!-- Base: wide low-profile circular base (160px) -->
+                <ellipse cx="120" cy="638" rx="80" ry="14" fill="#18191d" stroke="rgba(255,255,255,.08)"/>
+                <ellipse cx="120" cy="629" rx="58" ry="6" fill="#101114"/>
 
-                <!-- Weighted minimalist desk base -->
-                <ellipse cx="112" cy="576" rx="72" ry="12" fill="#0b0b0e" stroke="rgba(255,255,255,.08)"/>
-                <ellipse cx="112" cy="572" rx="62" ry="9" fill="url(#luxMetal)"/>
-                <rect x="106" y="548" width="12" height="26" rx="4" fill="url(#luxMetal)"/>
+                <!-- Stem: tall, nearly vertical -->
+                <path d="M120 620 L120 190" stroke="url(#luxMetal)" stroke-width="7" stroke-linecap="round"/>
+                <path d="M123 600 L123 205" stroke="rgba(255,255,255,.08)" stroke-width="1.5" stroke-linecap="round"/>
 
-                <!-- Articulated two-arm desk lamp -->
-                <path d="M112 548 L160 320" stroke="url(#luxMetal)" stroke-width="10" stroke-linecap="round"/>
-                <path d="M112 548 L160 320" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-linecap="round"/>
-                <path d="M160 320 L278 200" stroke="url(#luxMetal)" stroke-width="9" stroke-linecap="round"/>
-                <path d="M160 320 L278 200" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-linecap="round"/>
-                <circle cx="160" cy="320" r="11" fill="#101014" stroke="url(#luxBrass)" stroke-width="2.5"/>
-                <circle cx="160" cy="320" r="3.5" fill="url(#luxBrass)"/>
-                <circle cx="278" cy="200" r="10" fill="#101014" stroke="url(#luxBrass)" stroke-width="2.5"/>
-                <circle cx="278" cy="200" r="3" fill="url(#luxBrass)"/>
+                <!-- Hinge ring -->
+                <circle cx="120" cy="192" r="13" fill="none" stroke="url(#luxBrass)" stroke-width="1.6"/>
 
-                <!-- Tilted conical shade with warm inner glow -->
-                <g class="lux-svg-shade" transform="rotate(-28 278 200)">
-                    <rect x="270" y="194" width="16" height="20" rx="4" fill="url(#luxMetal)"/>
-                    <rect x="266" y="210" width="24" height="4" rx="2" fill="url(#luxBrass)"/>
-                    <path d="M278 212 C248 212 232 245 218 288 C248 300 308 300 338 288 C324 245 308 212 278 212 Z" fill="url(#luxShade)" stroke="rgba(255,255,255,.14)" stroke-width="1.2"/>
-                    <path d="M274 218 C252 222 238 250 228 282" stroke="rgba(255,255,255,.12)" stroke-width="1.8" stroke-linecap="round"/>
-                    <ellipse cx="278" cy="288" rx="60" ry="10" fill="#09090c" stroke="url(#luxBrass)" stroke-width="1.6"/>
-                    <ellipse class="lux-glow" cx="278" cy="288" rx="54" ry="7" fill="url(#luxInner)"/>
+                <!-- Upper arm extending toward the right -->
+                <path d="M120 190 L190 190" stroke="url(#luxMetal)" stroke-width="7" stroke-linecap="round"/>
+                <path d="M124 188 L188 188" stroke="rgba(255,255,255,.08)" stroke-width="1.5" stroke-linecap="round"/>
+
+                <!-- Shade: wide shallow flat-top dome (rx wider than height) with amber rim -->
+                <path d="M134 222 C134 204 156 198 190 198 C224 198 246 204 246 222 Z" fill="#17181c" stroke="rgba(255,255,255,.14)" stroke-width="1"/>
+                <path d="M190 198 L134 222 L246 222 L190 198" stroke="hsl(var(--hue) 95% 74%)" stroke-width="1.6" opacity="0.9"/>
+
+                <!-- Clickable pull cord dropping straight down from under the shade center -->
+                <g id="cord">
+                    <path d="M190 224 L190 416" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-dasharray="2 3"/>
+                    <circle cx="190" cy="424" r="7" fill="url(#luxBrass)"/>
+                    <circle cx="190" cy="424" r="3" fill="#141418"/>
                 </g>
 
-                <!-- Clickable pull cord with weighted brass bead -->
-                <g id="cord" class="lamp-chain-group">
-                    <path d="M358 257 L358 368" stroke="url(#luxBrass)" stroke-width="1.6" stroke-dasharray="2 3"/>
-                    <circle cx="358" cy="377" r="9" fill="url(#luxBrass)"/>
-                    <circle cx="358" cy="377" r="3.5" fill="#141418"/>
-                </g>
+                <!-- Light beam: wide, fanning downward from the shade toward the right-center -->
+                <path class="lux-beam" d="M150 232 L250 232 L262 640 L130 640 Z" fill="url(#luxBeam)" style="filter: blur(10px)"/>
+                <!-- Soft radial glow under the shade -->
+                <ellipse class="lux-glow" cx="190" cy="236" rx="70" ry="18" fill="url(#luxUnderGlow)" style="filter: blur(8px)"/>
+                <!-- Subtle elliptical warm highlight on the floor -->
+                <ellipse class="lux-glow floor-glow" cx="190" cy="640" rx="120" ry="18" fill="url(#luxFloorGlow)" style="filter: blur(8px)"/>
             </svg>
         </button>
         <button type="button" class="lamp-hint" id="lampHint"><span class="dot"></span><span>Pull the lamp chain to turn on light</span></button>

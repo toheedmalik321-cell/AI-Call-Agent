@@ -119,6 +119,10 @@ body.luxury-auth .lux-glow {
   transition: opacity 0.75s ease;
   pointer-events: none;
 }
+/* Feather the beam edges (left/right) */
+body.luxury-auth .lux-beam {
+  clip-path: polygon(34% 0%, 66% 0%, 100% 100%, 0% 100%);
+}
 body.luxury-auth .lux-svg-shade {
   transition: filter 0.65s ease;
 }
@@ -263,8 +267,10 @@ body.luxury-auth .auth-home-link:hover {
   background: hsl(var(--hue) 80% 55% / 0.10) !important;
 }
 
-/* ---------- Glass / dark login card ---------- */
-body.luxury-auth .login-card {
+/* ---------- Glass / dark auth card (login + register) ---------- */
+body.luxury-auth .login-card,
+body.luxury-auth .signup-card,
+body.luxury-auth .auth-card-premium {
   border-radius: 24px !important;
   background:
     linear-gradient(155deg, rgba(24, 24, 29, 0.92) 0%, rgba(18, 18, 22, 0.96) 52%, rgba(14, 14, 17, 0.98) 100%) !important;
@@ -280,18 +286,30 @@ body.luxury-auth .login-card {
   transform: scale(0.97);
   transition: transform 0.85s cubic-bezier(.22, 1, .36, 1), border-color 0.6s ease, box-shadow 0.6s ease;
 }
-body.luxury-auth.on .login-card {
+body.luxury-auth.on .login-card,
+body.luxury-auth.on .signup-card,
+body.luxury-auth.on .auth-card-premium {
   transform: scale(1);
 }
-body.luxury-auth .login-card::before {
+body.luxury-auth .login-card::before,
+body.luxury-auth .signup-card::before,
+body.luxury-auth .auth-card-premium::before {
   background:
     linear-gradient(90deg, transparent 18%, hsl(var(--hue) 90% 68% / 0.55) 50%, transparent 82%);
   background-size: 100% 1px;
   background-repeat: no-repeat;
   background-position: top center;
 }
-body.luxury-auth .login-card::after {
+body.luxury-auth .login-card::after,
+body.luxury-auth .signup-card::after,
+body.luxury-auth .auth-card-premium::after {
   display: none;
+}
+body.luxury-auth .login-card,
+body.luxury-auth .signup-card,
+body.luxury-auth .auth-card-premium > * {
+  position: relative;
+  z-index: 2;
 }
 
 /* ---------- Header / eyebrow / title ---------- */
