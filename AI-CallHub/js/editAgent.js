@@ -34,26 +34,45 @@ async function loadAgent() {
 
     document.getElementById("role").value = data.data.role;
 
-    const savedVoice = String(data.data.voice || "alice").trim();
+    const savedVoice = String(data.data.voice || "Telnyx.KokoroTTS.af_heart").trim();
     const legacyVoice = {
-        alice: "alice", woman: "alice", female: "alice",
-        cindy: "cindy", quinn: "quinn",
-        man: "nolan", male: "nolan",
-        nolan: "nolan", graham: "graham", kurt: "kurt",
-        "Telnyx.KokoroTTS.af_heart": "alice",
-        "Telnyx.KokoroTTS.af_bella": "cindy",
-        "Telnyx.KokoroTTS.af_sarah": "quinn",
-        "Telnyx.KokoroTTS.am_michael": "nolan",
-        "Telnyx.KokoroTTS.am_adam": "graham",
-        "Telnyx.KokoroTTS.am_liam": "kurt",
-        "Telnyx.KokoroTTS.af": "alice",
-        "Telnyx.KokoroTTS.am": "nolan"
+        "Telnyx.KokoroTTS.af_heart": "Telnyx.KokoroTTS.af_heart",
+        "alice": "Telnyx.KokoroTTS.af_heart",
+        "woman": "Telnyx.KokoroTTS.af_heart",
+        "female": "Telnyx.KokoroTTS.af_heart",
+        "telnyx.kokorotts.af": "Telnyx.KokoroTTS.af_heart",
+        "Telnyx.KokoroTTS.af_nova": "Telnyx.KokoroTTS.af_nova",
+        "Telnyx.KokoroTTS.af_bella": "Telnyx.KokoroTTS.af_bella",
+        "cindy": "Telnyx.KokoroTTS.af_bella",
+        "Telnyx.KokoroTTS.af_sarah": "Telnyx.KokoroTTS.af_sarah",
+        "quinn": "Telnyx.KokoroTTS.af_sarah",
+        "Telnyx.KokoroTTS.af_sky": "Telnyx.KokoroTTS.af_sky",
+        "Telnyx.KokoroTTS.af_alloy": "Telnyx.KokoroTTS.af_alloy",
+        "Telnyx.KokoroTTS.af_aoede": "Telnyx.KokoroTTS.af_aoede",
+        "Telnyx.KokoroTTS.af_jessica": "Telnyx.KokoroTTS.af_jessica",
+        "Telnyx.KokoroTTS.af_kore": "Telnyx.KokoroTTS.af_kore",
+        "Telnyx.KokoroTTS.af_river": "Telnyx.KokoroTTS.af_river",
+        "Telnyx.KokoroTTS.am_michael": "Telnyx.KokoroTTS.am_michael",
+        "nolan": "Telnyx.KokoroTTS.am_michael",
+        "man": "Telnyx.KokoroTTS.am_michael",
+        "male": "Telnyx.KokoroTTS.am_michael",
+        "telnyx.kokorotts.am": "Telnyx.KokoroTTS.am_michael",
+        "Telnyx.KokoroTTS.am_adam": "Telnyx.KokoroTTS.am_adam",
+        "graham": "Telnyx.KokoroTTS.am_adam",
+        "Telnyx.KokoroTTS.am_onyx": "Telnyx.KokoroTTS.am_onyx",
+        "Telnyx.KokoroTTS.am_echo": "Telnyx.KokoroTTS.am_echo",
+        "Telnyx.KokoroTTS.am_liam": "Telnyx.KokoroTTS.am_liam",
+        "kurt": "Telnyx.KokoroTTS.am_liam",
+        "Telnyx.KokoroTTS.am_eric": "Telnyx.KokoroTTS.am_eric",
+        "Telnyx.KokoroTTS.am_fenrir": "Telnyx.KokoroTTS.am_fenrir",
+        "Telnyx.KokoroTTS.am_puck": "Telnyx.KokoroTTS.am_puck",
+        "Telnyx.KokoroTTS.am_santa": "Telnyx.KokoroTTS.am_santa"
     };
     const voiceSelect = document.getElementById("voice");
-    const mappedVoice = legacyVoice[savedVoice] || legacyVoice[savedVoice.toLowerCase()] || "alice";
+    const mappedVoice = legacyVoice[savedVoice] || legacyVoice[savedVoice.toLowerCase()] || "Telnyx.KokoroTTS.af_heart";
     voiceSelect.value = [...voiceSelect.options].some((o) => o.value === mappedVoice)
         ? mappedVoice
-        : "alice";
+        : "Telnyx.KokoroTTS.af_heart";
 
     document.getElementById("instructions").value = data.data.instructions;
 

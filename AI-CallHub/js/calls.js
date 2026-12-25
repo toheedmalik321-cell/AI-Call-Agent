@@ -83,7 +83,7 @@ async function loadCalls() {
                 <td class="px-5 py-4">
                     <div class="flex gap-2">
                         <a href="/call-details?id=${call._id}" class="bg-teal-600/90 hover:bg-teal-500 px-3 py-2 rounded-lg text-sm font-medium">View</a>
-                        <button onclick="deleteCall('${call._id}')" class="bg-red-600/80 hover:bg-red-600 px-3 py-2 rounded-lg text-sm font-medium">Delete</button>
+                        <button data-action="delete-call" data-id="${escapeHtml(call._id)}" class="bg-red-600/80 hover:bg-red-600 px-3 py-2 rounded-lg text-sm font-medium">Delete</button>
                     </div>
                 </td>
             </tr>`;
@@ -143,6 +143,12 @@ document.getElementById("deleteAllCalls")?.addEventListener("click", async () =>
 
 document.getElementById("callSearch")?.addEventListener("input", () => loadCalls());
 document.getElementById("statusFilter")?.addEventListener("change", () => loadCalls());
+
+// CSP-safe delegation (no inline onclick under nonce-based CSP).
+document.getElementById("callsTable")?.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action='delete-call']");
+    if (button) deleteCall(button.dataset.id || "");
+});
 loadCalls();
 setInterval(loadCalls, 15000);
 

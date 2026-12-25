@@ -49,6 +49,20 @@ Loading...
 
 </h2>
 
+
+    <div class="flex flex-wrap items-center gap-3 mb-5">
+        <span id="knowledgeStatus"></span>
+        <button
+            id="knowledgeToggle"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-amber-600/15 hover:bg-amber-600/25 text-amber-300 border border-amber-500/25 font-semibold transition">
+            Deactivate
+        </button>
+        <a href="/knowledge" class="px-4 py-2 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/20 font-semibold transition">
+            ← Back to Knowledge Base
+        </a>
+    </div>
+
 <pre
 id="content"
 class="mt-6 whitespace-pre-wrap text-gray-300">
@@ -101,8 +115,48 @@ fetch("/api/knowledge/" + encodeURIComponent(id || ""), {
     const file = data.data;
 
     document.getElementById("title").innerText = file.title;
-
     document.getElementById("content").innerText = file.content;
+
+    const badge = document.getElementById("knowledgeStatus");
+    const toggleBtn = document.getElementById("knowledgeToggle");
+    if (badge) {
+        badge.textContent = file.isActive ? "Active — AI uses this document" : "Inactive — AI ignores this document";
+        badge.className = file.isActive
+            ? "px-3 py-1 rounded-full text-xs font-semibold bg-green-500/15 text-green-300 border border-green-500/25"
+            : "px-3 py-1 rounded-full text-xs font-semibold bg-slate-500/15 text-slate-300 border border-white/10";
+    }
+    if (toggleBtn) {
+        toggleBtn.textContent = file.isActive ? "Deactivate" : "✓ Activate";
+        toggleBtn.onclick = async () => {
+            toggleBtn.disabled = true;
+            try {
+                const res = await fetch("/api/knowledge/" + encodeURIComponent(file._id) + "/" + (file.isActive ? "inactive" : "active"), {
+                    method: "PUT",
+                    headers: { Authorization: "Bearer " + (localStorage.getItem("token") || "") }
+                });
+                const out = await res.json().catch(() => ({}));
+                if (res.status === 401) {
+                    localStorage.removeItem("token");
+                    toast("Session expired. Please log in again.", "error");
+                    setTimeout(() => { window.location = "/login"; }, 900);
+                    return;
+                }
+                toast(out.message || "Unable to update knowledge.", out.success ? "success" : "error");
+                if (out.success) {
+                    file.isActive = !file.isActive;
+                    badge.textContent = file.isActive ? "Active — AI uses this document" : "Inactive — AI ignores this document";
+                    badge.className = file.isActive
+                        ? "px-3 py-1 rounded-full text-xs font-semibold bg-green-500/15 text-green-300 border border-green-500/25"
+                        : "px-3 py-1 rounded-full text-xs font-semibold bg-slate-500/15 text-slate-300 border border-white/10";
+                    toggleBtn.textContent = file.isActive ? "Deactivate" : "✓ Activate";
+                }
+            } catch (e) {
+                toast("Unable to update knowledge.", "error");
+            } finally {
+                toggleBtn.disabled = false;
+            }
+        };
+    }
 
 })
 

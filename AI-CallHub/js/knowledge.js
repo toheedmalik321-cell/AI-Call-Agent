@@ -1,9 +1,29 @@
-const token = localStorage.getItem("token");
+// Always read the current token from storage (auth.js may clear a stale one
+// on DOMContentLoaded after this script has already started).
+const getToken = () => localStorage.getItem("token");
 
-// Agar login nahi hai
-if (!token) {
+if (!getToken()) {
     window.location = "/login";
 }
+
+let currentFiles = [];
+let busy = false;
+
+const authHeaders = () => ({
+    Authorization: "Bearer " + (getToken() || "")
+});
+
+// Handle expired / invalid sessions clearly instead of silently failing.
+const handleAuthFailure = (response, result) => {
+    if (response.status === 401) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        toast("Session expired. Please log in again.", "error");
+        setTimeout(() => { window.location = "/login"; }, 900);
+        return true;
+    }
+    return false;
+};
 
 // Knowledge list
 const knowledgeList = document.getElementById("knowledgeList");
@@ -31,12 +51,13 @@ async function loadKnowledge() {
             method: "GET",
 
             headers: {
-                Authorization: "Bearer " + token
+                Authorization: "Bearer " + (getToken() || "")
             }
 
         });
 
         const result = await response.json();
+        if (handleAuthFailure(response, result)) return;
 
         // Agar API error de
         if (!result.success) {
@@ -53,6 +74,8 @@ async function loadKnowledge() {
         }
 
         const files = result.data;
+        currentFiles = files;
+        updateStatus();
 
         // Agar koi file nahi hai
         if (!files || files.length === 0) {
@@ -225,7 +248,9 @@ async function loadKnowledge() {
                         !file.isActive
                         ? `
                             <button
-                                onclick="activateKnowledge('${file._id}')"
+                                type="button"
+                                data-action="activate"
+                                data-id="${escapeHtml(file._id)}"
                                 class="
                                     flex-1
                                     bg-green-600/10
@@ -244,7 +269,9 @@ async function loadKnowledge() {
                         `
                         : `
                             <button
-                                onclick="deactivateKnowledge('${file._id}')"
+                                type="button"
+                                data-action="deactivate"
+                                data-id="${escapeHtml(file._id)}"
                                 class="
                                     flex-1
                                     bg-amber-600/10
@@ -265,7 +292,9 @@ async function loadKnowledge() {
 
 
                     <button
-                        onclick="deleteKnowledge('${file._id}')"
+                        type="button"
+                        data-action="delete"
+                        data-id="${escapeHtml(file._id)}"
                         class="
                             px-4
                             py-2.5
@@ -320,80 +349,92 @@ async function loadKnowledge() {
 // Activate Knowledge
 // ==============================
 
-async function activateKnowledge(id) {
+const updateStatus = () => {
+    const el = document.getElementById("knowledgeStatus");
+    if (!el) return;
+    const total = currentFiles.length;
+    const active = currentFiles.filter((f) => f.isActive).length;
+    el.textContent = active + " of " + total + " document" + (total === 1 ? "" : "s") + " active — AI uses all active documents.";
+};
 
+// Shared single-document state toggle. Returns true on success.
+const setKnowledgeState = async (id, active, button) => {
+    if (busy) return false;
+    busy = true;
+    if (button) button.disabled = true;
     try {
-
         const response = await fetch(
-            `/api/knowledge/${id}/active`,
-            {
-                method: "PUT",
-
-                headers: {
-                    Authorization: "Bearer " + token
-                }
-            }
+            `/api/knowledge/${id}/${active ? "active" : "inactive"}`,
+            { method: "PUT", headers: authHeaders() }
         );
-
-        const result = await response.json();
-
-        toast(result.message);
-
+        const result = await response.json().catch(() => ({}));
+        if (handleAuthFailure(response, result)) return false;
+        toast(result.message || (active ? "Knowledge activated." : "Knowledge deactivated."), result.success ? "success" : "error");
         if (result.success) {
-            loadKnowledge();
+            currentFiles = currentFiles.map((f) =>
+                String(f._id) === String(id) ? { ...f, isActive: active } : f
+            );
+            updateStatus();
+            await loadKnowledge();
         }
-
+        return Boolean(result.success);
     } catch (error) {
-
         console.error(error);
-
-        toast("Unable to activate knowledge.");
-
+        toast("Unable to update knowledge. Check your connection.", "error");
+        return false;
+    } finally {
+        busy = false;
+        if (button) button.disabled = false;
     }
+};
 
+async function activateKnowledge(id, button) {
+    return setKnowledgeState(id, true, button);
 }
 
-// ==============================
-// Deactivate Knowledge
-// ==============================
-
-async function deactivateKnowledge(id) {
-
-    try {
-
-        const response = await fetch(
-            `/api/knowledge/${id}/inactive`,
-            {
-                method: "PUT",
-
-                headers: {
-                    Authorization: "Bearer " + token
-                }
-            }
-        );
-
-        const result = await response.json();
-
-        toast(result.message);
-
-        if (result.success) {
-            loadKnowledge();
-        }
-
-    } catch (error) {
-
-        console.error(error);
-
-        toast("Unable to deactivate knowledge.");
-
-    }
-
+async function deactivateKnowledge(id, button) {
+    return setKnowledgeState(id, false, button);
 }
 
+// Switch every document on or off in one click so the user can quickly go
+// from "all off" to "only the 1 PDF I want" (or activate all of them again).
+async function setAllKnowledge(active) {
+    if (busy || !currentFiles.length) return;
+    const targets = active
+        ? currentFiles.filter((f) => !f.isActive)
+        : currentFiles.filter((f) => f.isActive);
+    if (!targets.length) {
+        toast(active ? "All documents are already active." : "All documents are already inactive.", "info");
+        return;
+    }
+    busy = true;
+    const activateAllBtn = document.getElementById("activateAllBtn");
+    const deactivateAllBtn = document.getElementById("deactivateAllBtn");
+    if (activateAllBtn) activateAllBtn.disabled = true;
+    if (deactivateAllBtn) deactivateAllBtn.disabled = true;
+    let done = 0;
+    try {
+        for (const file of targets) {
+            const response = await fetch(
+                `/api/knowledge/${file._id}/${active ? "active" : "inactive"}`,
+                { method: "PUT", headers: authHeaders() }
+            );
+            const result = await response.json().catch(() => ({}));
+            if (handleAuthFailure(response, result)) return;
+            if (result.success) done++;
+        }
+        toast(done + " document" + (done === 1 ? "" : "s") + (active ? " activated." : " deactivated."));
+        await loadKnowledge();
+    } catch (error) {
+        console.error(error);
+        toast("Unable to update all documents.", "error");
+    } finally {
+        busy = false;
+        if (activateAllBtn) activateAllBtn.disabled = false;
+        if (deactivateAllBtn) deactivateAllBtn.disabled = false;
+    }
+}
 
-// ==============================
-// Delete Knowledge
-// ==============================
 
 async function deleteKnowledge(id) {
 
@@ -412,15 +453,13 @@ async function deleteKnowledge(id) {
             {
                 method: "DELETE",
 
-                headers: {
-                    Authorization: "Bearer " + token
-                }
+                headers: authHeaders()
             }
         );
 
-        const result = await response.json();
-
-        toast(result.message);
+        const result = await response.json().catch(() => ({}));
+        if (handleAuthFailure(response, result)) return;
+        toast(result.message || "Unable to delete knowledge.", result.success ? "success" : "error");
 
         if (result.success) {
             loadKnowledge();
@@ -430,7 +469,7 @@ async function deleteKnowledge(id) {
 
         console.error(error);
 
-        toast("Unable to delete knowledge.");
+        toast("Unable to delete knowledge.", "error");
 
     }
 
@@ -455,6 +494,25 @@ function escapeHtml(text) {
         .replace(/'/g, "&#039;");
 
 }
+
+
+// ==============================
+// CSP-safe event wiring (no inline onclick: the live CSP has no
+// 'unsafe-inline', so inline handlers are silently blocked by the browser).
+// ==============================
+
+knowledgeList.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button || !knowledgeList.contains(button)) return;
+    const id = button.dataset.id || "";
+    const action = button.dataset.action;
+    if (action === "activate") activateKnowledge(id, button);
+    else if (action === "deactivate") deactivateKnowledge(id, button);
+    else if (action === "delete") deleteKnowledge(id);
+});
+
+document.getElementById("activateAllBtn")?.addEventListener("click", () => setAllKnowledge(true));
+document.getElementById("deactivateAllBtn")?.addEventListener("click", () => setAllKnowledge(false));
 
 
 // ==============================

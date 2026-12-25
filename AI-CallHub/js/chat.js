@@ -19,6 +19,12 @@ const chatForm = document.getElementById("chatForm");
 const chatInput = document.getElementById("chatInput");
 
 const chatSessions = document.getElementById("chatSessions");
+
+// CSP-safe delegation (inline onclick is blocked by nonce-based CSP).
+chatSessions?.addEventListener("click", (event) => {
+    const item = event.target.closest("[data-action='open-session']");
+    if (item) openSession(item.dataset.id || "");
+});
 const newChatBtn = document.getElementById("newChatBtn");
 
 const welcomeScreen = document.getElementById("welcomeScreen");
@@ -114,7 +120,8 @@ async function loadSessions() {
 
 class="chat-item rounded-xl p-4 cursor-pointer ${currentSession===session._id?"active":""}"
 
-onclick="openSession('${session._id}')">
+data-action="open-session"
+data-id="${escapeHtml(session._id)}">
 
 <div class="font-semibold truncate">
 

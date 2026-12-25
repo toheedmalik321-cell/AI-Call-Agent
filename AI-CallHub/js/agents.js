@@ -107,7 +107,8 @@ async function loadAgents() {
     <div class="flex gap-3 mt-6 flex-wrap">
 
         <button
-            onclick="setActive('${agent._id}')"
+            data-action="set-active"
+            data-id="${escapeHtml(agent._id)}"
             class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-xl transition">
 
             ✅ Set Active
@@ -123,7 +124,8 @@ async function loadAgents() {
         </a>
 
         <button
-            onclick="deleteAgent('${agent._id}')"
+            data-action="delete-agent"
+            data-id="${escapeHtml(agent._id)}"
             class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-xl transition">
 
             🗑 Delete
@@ -227,3 +229,13 @@ async function setActive(id) {
     }
 
 }
+
+// CSP-safe delegation: inline onclick handlers are blocked by the live CSP
+// (script-src uses a nonce and has no 'unsafe-inline').
+document.getElementById("agentsList")?.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const id = button.dataset.id || "";
+    if (button.dataset.action === "set-active") setActive(id);
+    else if (button.dataset.action === "delete-agent") deleteAgent(id);
+});

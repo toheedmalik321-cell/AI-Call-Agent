@@ -518,9 +518,11 @@ async function loadCallAgents() {
             const option = document.createElement("option");
             option.value = agent._id;
             const role = agent.role || "receptionist";
-            const voice = ["nolan", "graham", "kurt", "man", "male"].includes(
-                String(agent.voice || "").toLowerCase()
-            ) ? "Male · Soft & Likable" : "Female · Soft & Likable";
+            const savedVoice = String(agent.voice || "").toLowerCase();
+            const maleVoices = ["nolan", "graham", "kurt", "man", "male"];
+            const voice = maleVoices.includes(savedVoice) || /\.am_/.test(savedVoice)
+                ? "Male · Soft & Likable"
+                : "Female · Soft & Likable";
             option.textContent = `${agent.companyName || "AI Agent"} · ${role} · ${voice}`;
             select.appendChild(option);
 
