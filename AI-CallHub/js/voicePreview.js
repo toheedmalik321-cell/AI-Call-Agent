@@ -1,5 +1,5 @@
 // ==============================================
-// Voice preview + live Telnyx voice library
+// Instant browser voice preview + live Telnyx voice library
 // CSP-safe: delegated via data-action, no inline handlers.
 // ==============================================
 
@@ -32,7 +32,110 @@
         return /^\+[1-9]\d{6,14}$/.test(to) ? to : "";
     };
 
-    // Prefill from the saved profile phone if no last-used number is stored.
+    // ---- Instant browser playback (real Telnyx KokoroTTS audio) ----
+    let currentAudio = null;
+    let currentUrl = null;
+    let activeButton = null;
+    let activeLabel = "";
+    let playSeq = 0;
+    let suppressAutoPlay = false;
+
+    const resetButton = () => {
+        if (activeButton) {
+            activeButton.disabled = false;
+            activeButton.textContent = activeLabel;
+        }
+        activeButton = null;
+        activeLabel = "";
+    };
+
+    const stopAudio = () => {
+        playSeq++;
+        if (currentAudio) {
+            try { currentAudio.pause(); } catch (_) {}
+            currentAudio = null;
+        }
+        if (currentUrl) {
+            try { URL.revokeObjectURL(currentUrl); } catch (_) {}
+            currentUrl = null;
+        }
+        resetButton();
+    };
+
+    const playSample = async (voice, label, btn) => {
+        const token = localStorage.getItem("token");
+        if (!token) {
+            window.location.href = "/login";
+            return;
+        }
+        const seq = ++playSeq;
+        if (currentAudio) {
+            try { currentAudio.pause(); } catch (_) {}
+        }
+        if (currentUrl) {
+            try { URL.revokeObjectURL(currentUrl); } catch (_) {}
+            currentUrl = null;
+        }
+        resetButton();
+
+        if (btn) {
+            activeButton = btn;
+            activeLabel = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "Loading...";
+        }
+        setStatus("Loading real Telnyx audio for " + label + "...", false);
+
+        const textInput = document.getElementById("sampleText");
+        const text = textInput && textInput.value.trim()
+            ? textInput.value.trim()
+            : "Hello! This is how your AI voice will sound.";
+
+        try {
+            const res = await fetch(
+                "/api/telnyx/voice-sample?voice=" + encodeURIComponent(voice || "") +
+                "&text=" + encodeURIComponent(text),
+                { headers: { Authorization: "Bearer " + token } }
+            );
+            if (res.status === 401) {
+                localStorage.removeItem("token");
+                window.location.href = "/login";
+                return;
+            }
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.message || "Could not load audio (" + res.status + ")");
+            }
+            const blob = await res.blob();
+            if (seq !== playSeq) return;
+
+            currentUrl = URL.createObjectURL(blob);
+            const audio = new Audio(currentUrl);
+            currentAudio = audio;
+            audio.onended = () => {
+                if (seq === playSeq) {
+                    setStatus("Finished playing " + label + ".", false);
+                    resetButton();
+                }
+            };
+            audio.onerror = () => {
+                if (seq === playSeq) {
+                    setStatus("Audio could not play in this browser. Try clicking Play again.", true);
+                    resetButton();
+                }
+            };
+            if (activeButton) activeButton.textContent = "Playing...";
+            setStatus("🔊 Playing " + label + " in your browser (no call, no credits)...", false);
+            await audio.play();
+        } catch (err) {
+            if (seq !== playSeq) return;
+            console.error("Voice sample error:", err);
+            setStatus(err.message || "Voice preview failed. Please try again.", true);
+            resetButton();
+        }
+    };
+
+    // ---- Optional phone callback preview ----
     const prefillPhone = async () => {
         const input = document.getElementById("previewPhone");
         if (!input) return;
@@ -54,13 +157,12 @@
         } catch (_) {}
     };
 
-    const startPreview = async (btn, voice, selectedLabel) => {
+    const startPhonePreview = async (btn, voice, selectedLabel) => {
         const token = localStorage.getItem("token");
         if (!token) {
             window.location.href = "/login";
             return;
         }
-
         const input = document.getElementById("previewPhone");
         const raw = input && input.value.trim()
             ? input.value.trim()
@@ -68,7 +170,7 @@
         const to = normalizeNumber(raw);
 
         if (!to) {
-            setStatus("Enter your mobile number above to hear the sample.", true);
+            setStatus("Enter your mobile number to hear the phone preview.", true);
             if (typeof toast === "function") toast("Enter your mobile number to hear the voice preview.", "error");
             if (input) input.focus();
             return;
@@ -159,8 +261,8 @@
                     <p class="text-[10px] text-slate-400 truncate">${meta}</p>
                 </div>
                 <div class="flex shrink-0 items-center gap-1.5">
-                    <button type="button" data-action="library-preview-voice" data-voice-id="${id}"
-                        class="px-2.5 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/30 text-[11px] font-semibold text-teal-100 transition">Preview</button>
+                    <button type="button" data-action="library-play-voice" data-voice-id="${id}"
+                        class="px-2.5 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/30 text-[11px] font-semibold text-teal-100 transition">▶ Play</button>
                     <button type="button" data-action="library-select-voice" data-voice-id="${id}"
                         class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-200 transition">Use</button>
                 </div>
@@ -204,13 +306,23 @@
         if (!btn) return;
         const action = btn.dataset.action;
 
+        if (action === "play-voice-sample") {
+            const select = document.getElementById(btn.dataset.voiceSelect || "voice");
+            const voice = select ? select.value : "";
+            const label = select && select.selectedIndex >= 0
+                ? (select.options[select.selectedIndex].textContent || "").trim()
+                : voice;
+            await playSample(voice, label, btn);
+            return;
+        }
+
         if (action === "preview-voice") {
             const select = document.getElementById(btn.dataset.voiceSelect || "voice");
             const voice = select ? select.value : "";
             const label = select && select.selectedIndex >= 0
                 ? (select.options[select.selectedIndex].textContent || "").trim()
                 : voice;
-            await startPreview(btn, voice, label);
+            await startPhonePreview(btn, voice, label);
             return;
         }
 
@@ -227,9 +339,9 @@
             return;
         }
 
-        if (action === "library-preview-voice") {
+        if (action === "library-play-voice") {
             const voice = btn.dataset.voiceId || "";
-            await startPreview(btn, voice, voice);
+            await playSample(voice, voice, btn);
             return;
         }
 
@@ -246,9 +358,11 @@
                 group.appendChild(option);
             }
             select.value = voice;
+            suppressAutoPlay = true;
             select.dispatchEvent(new Event("change", { bubbles: true }));
-            if (typeof toast === "function") toast("Selected " + voice + " — click Preview selected voice to hear it.", "success");
-            setStatus("Selected " + voice + ". Click \"Preview selected voice\" to hear it on your phone.", false);
+            suppressAutoPlay = false;
+            if (typeof toast === "function") toast("Selected " + voice + ". Playing sample now.", "success");
+            await playSample(voice, voice, document.querySelector('[data-action="play-voice-sample"]'));
         }
     });
 
@@ -256,19 +370,27 @@
         if (libraryLoaded) renderLibrary();
     };
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => {
-            prefillPhone();
-            const search = document.getElementById("voiceLibrarySearch");
-            const lang = document.getElementById("voiceLibraryLanguage");
-            if (search) search.addEventListener("input", onLibraryFilter);
-            if (lang) lang.addEventListener("change", onLibraryFilter);
-        });
-    } else {
+    const bind = () => {
         prefillPhone();
         const search = document.getElementById("voiceLibrarySearch");
         const lang = document.getElementById("voiceLibraryLanguage");
         if (search) search.addEventListener("input", onLibraryFilter);
         if (lang) lang.addEventListener("change", onLibraryFilter);
+        const select = document.getElementById("voice");
+        if (select) {
+            select.addEventListener("change", () => {
+                if (suppressAutoPlay) return;
+                const label = select.selectedIndex >= 0
+                    ? (select.options[select.selectedIndex].textContent || "").trim()
+                    : select.value;
+                playSample(select.value, label, document.querySelector('[data-action="play-voice-sample"]')).catch(() => {});
+            });
+        }
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bind);
+    } else {
+        bind();
     }
 })();

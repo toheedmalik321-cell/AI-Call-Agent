@@ -389,6 +389,33 @@ const voicePreview = async (req, res) => {
     }
 };
 
+// Instant in-browser voice sample: real Telnyx KokoroTTS audio streamed back
+// as audio/mpeg. No outbound phone call, no call minutes consumed.
+const voiceSample = async (req, res) => {
+    try {
+        if (!telnyx.hasTelnyx()) {
+            return res.status(404).json({
+                success: false,
+                code: "NO_TELNYX",
+                message: "Telnyx not configured yet"
+            });
+        }
+        const voice = telnyx.resolveVoice((req.query && req.query.voice) || "");
+        const text = (req.query && req.query.text) || "";
+        const sample = await telnyx.synthesizeSpeech(voice, text);
+        res.setHeader("Content-Type", sample.contentType);
+        res.setHeader("Cache-Control", "private, max-age=3600");
+        res.setHeader("X-Voice-Id", sample.voice);
+        return res.status(200).send(sample.buffer);
+    } catch (err) {
+        console.error("Telnyx voice sample error:", err.message);
+        return res.status(502).json({
+            success: false,
+            message: "Could not generate voice sample: " + (err.message || "Unknown error")
+        });
+    }
+};
+
 // Live Telnyx voice catalog for the in-app Voice Library
 const getVoices = async (req, res) => {
     try {
@@ -1002,6 +1029,7 @@ module.exports = {
     isEnded,
     startCall,
     voicePreview,
+    voiceSample,
     getVoices,
     callStatus,
     webhook,

@@ -284,6 +284,53 @@ const listVoices = async ({ provider = "telnyx", language = "en-US", modelId = "
     }));
 };
 
+// Instant browser voice sample — real Telnyx KokoroTTS audio over HTTP.
+// POST /v2/text-to-speech/speech returns raw audio/mpeg bytes; no phone call
+// and no call minutes are used, so users can preview any voice for free.
+const VOICE_SAMPLE_CACHE = new Map();
+const VOICE_SAMPLE_CACHE_MAX = 80;
+
+const synthesizeSpeech = async (voice, text) => {
+    const resolved = resolveVoice(voice);
+    const payload = String(text || "Hello! This is how your AI voice will sound.").trim().substring(0, 180);
+    const key = resolved + "\u0000" + payload;
+    const cached = VOICE_SAMPLE_CACHE.get(key);
+    if (cached) return cached;
+
+    const res = await fetch(API_BASE + "/text-to-speech/speech", {
+        method: "POST",
+        headers: {
+            Authorization: "Bearer " + getApiKey(),
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            voice: resolved,
+            text: payload,
+            output_type: "binary_output"
+        })
+    });
+
+    if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        const first = json && json.errors && json.errors[0];
+        const err = new Error((first && first.detail) || `Telnyx TTS ${res.status}`);
+        err.status = res.status;
+        throw err;
+    }
+
+    const buffer = Buffer.from(await res.arrayBuffer());
+    const result = {
+        buffer,
+        contentType: res.headers.get("content-type") || "audio/mpeg",
+        voice: resolved
+    };
+    if (VOICE_SAMPLE_CACHE.size >= VOICE_SAMPLE_CACHE_MAX) {
+        VOICE_SAMPLE_CACHE.delete(VOICE_SAMPLE_CACHE.keys().next().value);
+    }
+    VOICE_SAMPLE_CACHE.set(key, result);
+    return result;
+};
+
 const sendSpeak = async (callControlId, text, voice) => {
     const payload = normalizeForSpeech(text).substring(0, 600);
     if (!payload) return { skipped: true };
@@ -634,5 +681,6 @@ module.exports = {
     buildWavBase64,
     transcribeGemini,
     parseWebhook,
-    listVoices
+    listVoices,
+    synthesizeSpeech
 };

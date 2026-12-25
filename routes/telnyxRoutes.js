@@ -4,7 +4,7 @@ const { WebSocketServer } = require("ws");
 const router = express.Router();
 
 const auth = require("../middlewares/auth");
-const { callLimiter } = require("../middlewares/rateLimiter");
+const { apiLimiter, callLimiter } = require("../middlewares/rateLimiter");
 const telnyxWebhook = require("../middlewares/telnyxWebhook");
 const controller = require("../controllers/telnyxController");
 const telnyx = require("../services/telnyxService");
@@ -19,6 +19,9 @@ const recordingService = require("../services/recordingService");
 router.post("/telnyx/start-call", auth, callLimiter, controller.startCall);
 
 router.post("/telnyx/voice-preview", auth, callLimiter, controller.voicePreview);
+
+// Instant in-browser voice sample (no phone call / no call credits)
+router.get("/api/telnyx/voice-sample", auth, apiLimiter, controller.voiceSample);
 
 // Live voice catalog from the user's own Telnyx account
 router.get("/api/telnyx/voices", auth, controller.getVoices);
