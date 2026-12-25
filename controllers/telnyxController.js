@@ -39,7 +39,7 @@ const estimateSpeakMs = (text) => {
     // Telnyx TTS speaks at ~145 wpm (~415ms/word) plus TTS generation and
     // network delivery. `call.speak.ended` normally clears this earlier; this
     // is only the fallback when that webhook is delayed.
-    return Math.min(12000, Math.max(1500, words * 380 + 700));
+    return Math.min(9000, Math.max(1200, words * 340 + 600));
 };
 
 const markSpeaking = (ctx, text) => {
@@ -49,9 +49,9 @@ const markSpeaking = (ctx, text) => {
 const clearSpeaking = (callControlId) => {
     for (const value of activeCalls.values()) {
         if (value.callControlId === callControlId) {
-            // Small tail absorbs the last audio frame + line echo after Telnyx
-            // reports the speak action ended.
-            value.speakingUntil = Date.now() + 300;
+            // Short tail absorbs the last audio frame + line echo after Telnyx
+            // reports the speak action ended. Keep it small for a ~2.5s gap.
+            value.speakingUntil = Date.now() + 100;
         }
     }
 };
@@ -99,12 +99,20 @@ const describeHangup = (cause, wasAnswered) => {
 const finalizeCallInsights = (callId, transcript, companyName, role) => {
     if (!callId || !String(transcript || "").trim()) return;
     extractCallInsights(transcript, companyName || "the company", role || "sales")
-        .then((insights) => Call.findByIdAndUpdate(callId, {
-            callSummary: insights.summary,
-            customerInterest: insights.customerInterest,
-            orderCount: insights.orderCount,
-            orderDetails: insights.orderDetails
-        }))
+        .then((insights) => {
+            const update = {
+                callSummary: insights.summary,
+                customerInterest: insights.customerInterest,
+                orderCount: insights.orderCount,
+                orderDetails: insights.orderDetails
+            };
+            const name = String(insights.customerName || "").trim();
+            if (name && name.length >= 2 && name.length <= 60 &&
+                !/^(none|unknown|not (?:mentioned|given|provided)|phone customer)$/i.test(name)) {
+                update.customerName = name;
+            }
+            return Call.findByIdAndUpdate(callId, update);
+        })
         .catch((err) => console.error("Telnyx insights error:", err.message));
 };
 
@@ -676,12 +684,11 @@ const onAnswered = async (evt) => {
         // Speak the greeting, then open the media stream for STT. `voice` is
         // the agent's saved choice mapped to a valid Telnyx provider voice.
         const greetingCtx = activeCalls.get(streamId);
-        if (greetingCtx) greetingCtx.speakingUntil = Date.now() + 8000;
+        markSpeaking(greetingCtx, greeting);
         try {
             await telnyx.sendSpeak(evt.callControlId, greeting, voice);
-            // Start the fallback timer when TTS actually begins, not before the
-            // HTTP call, so we never mute the customer's reply too early.
-            markSpeaking(greetingCtx, greeting);
+            // Do NOT call markSpeaking again here: call.speak.ended may already
+            // have cleared the mute while the TTS HTTP request was in flight.
         } catch (speakErr) {
             const streamCtx = activeCalls.get(streamId);
             if (streamCtx) streamCtx.speakingUntil = 0;
@@ -920,6 +927,39 @@ const onRecordingSaved = async (evt) => {
 };
 
 // ==========================================
+// Optional Telnyx SMS follow-up for orders / "send me details"
+// Only active after TELNYX_SMS_ENABLED=true AND a Telnyx Messaging Profile is
+// attached to TELNYX_PHONE_NUMBER. Never claims to send SMS when unconfigured.
+// ==========================================
+
+const maybeSendDetailsSms = (customerText, aiReply, call) => {
+    if (!telnyx.hasMessaging() || !call || !call.phoneNumber) return;
+    if (call.smsSentTo && call.smsSentTo === call.phoneNumber) return;
+    const lower = String(customerText || "").toLowerCase();
+    const wantsDetails = /\b(send|text|sms|message|bhej|bhejo|bhejna|details|information|address|order|book|confirm)\b/i.test(lower);
+    if (!wantsDetails) return;
+
+    const mentioned = String(customerText || "").match(/\+?\d[\d\s()-]{8,16}\d/);
+    const to = mentioned ? telnyx.formatE164(mentioned[0]) : telnyx.formatE164(call.phoneNumber);
+    if (!to) return;
+
+    const body = String(aiReply || "").trim().slice(0, 420);
+    if (!body) return;
+
+    telnyx.sendSms(to, body)
+        .then(() => Call.findByIdAndUpdate(call._id, { smsSentTo: to, smsBody: body }))
+        .then(() => audit.logEvent({
+            user: call.user,
+            category: "call",
+            action: "ORDER_DETAILS_SMS_SENT",
+            level: "info",
+            message: "Sent call details by Telnyx SMS to " + to,
+            details: { callId: String(call._id), to }
+        }))
+        .catch((err) => console.error("Telnyx order details SMS error:", err.message));
+};
+
+// ==========================================
 // AI turn (called from the WebSocket after STT)
 // ==========================================
 
@@ -998,20 +1038,19 @@ const processTurn = async (text, ctx) => {
                 duration
             });
 
-            // Keep a short mute only while the TTS request is in flight. Do NOT
-            // sleep for the previous reply's full duration here: that locked the
-            // WebSocket turn processor and made the app look deaf after 2 turns.
-            // Customer audio arriving during this window is buffered by the
-            // media-stream handler and processed once the AI finishes speaking.
-            ctx.speakingUntil = Date.now() + 10000;
+            // Mute only while the TTS request is in flight; call.speak.ended
+            // clears it as soon as audio finishes. Set the fallback BEFORE the
+            // HTTP call — calling markSpeaking afterwards could overwrite an
+            // early speak.ended and add seconds of dead air.
+            markSpeaking(ctx, aiReply);
             const speakStartedAt = Date.now();
             try {
                 await telnyx.sendSpeak(callControlId, aiReply, voice);
-                markSpeaking(ctx, aiReply);
             } catch (speakErr) {
                 ctx.speakingUntil = 0;
                 throw speakErr;
             }
+            maybeSendDetailsSms(text, aiReply, call);
             console.log("Telnyx AI timing:", {
                 callId, aiMs, speakApiMs: Date.now() - speakStartedAt,
                 totalTurnMs: Date.now() - aiStartedAt, voice

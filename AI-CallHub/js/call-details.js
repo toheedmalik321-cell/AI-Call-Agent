@@ -137,6 +137,16 @@ async function loadCall() {
         if (orderCountEl) orderCountEl.innerText = Number(call.orderCount || 0) + " order(s)";
         const orderDetailsEl = document.getElementById("orderDetails");
         if (orderDetailsEl) orderDetailsEl.innerText = call.orderDetails || "No order placed";
+        const smsRow = document.getElementById("smsStatusRow");
+        const smsEl = document.getElementById("smsSentTo");
+        if (smsRow && smsEl) {
+            if (call.smsSentTo) {
+                smsRow.classList.remove("hidden");
+                smsEl.innerText = call.smsSentTo;
+            } else {
+                smsRow.classList.add("hidden");
+            }
+        }
 
         document.getElementById("customerMessage").innerText =
             call.customerMessage || "No message";

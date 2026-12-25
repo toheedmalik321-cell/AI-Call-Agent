@@ -19,6 +19,35 @@ const getBaseUrl = () => {
 
 const hasTelnyx = () => Boolean(getApiKey() && getConnectionId() && process.env.TELNYX_PHONE_NUMBER);
 
+// Optional Telnyx SMS: requires TELNYX_SMS_ENABLED=true AND a Messaging Profile
+// assigned to TELNYX_PHONE_NUMBER in the Telnyx dashboard (10DLC/A2P).
+const hasMessaging = () =>
+    Boolean(getApiKey() && process.env.TELNYX_PHONE_NUMBER && process.env.TELNYX_SMS_ENABLED === "true");
+
+const formatE164 = (raw) => {
+    let to = String(raw || "").replace(/[\s()\-]/g, "");
+    if (to.startsWith("00")) to = "+" + to.slice(2);
+    if (to && !to.startsWith("+")) {
+        if (/^03\d{9}$/.test(to)) to = "+92" + to.slice(1);
+        else if (/^3\d{9}$/.test(to)) to = "+92" + to;
+        else if (/^1\d{10}$/.test(to)) to = "+1" + to;
+        else to = "+" + to;
+    }
+    return /^\+[1-9]\d{6,14}$/.test(to) ? to : "";
+};
+
+// Send the order / appointment details by Telnyx SMS.
+const sendSms = (to, text) => {
+    const destination = formatE164(to);
+    const body = String(text || "").trim().slice(0, 450);
+    if (!destination || !body) return Promise.reject(new Error("Invalid SMS destination or empty body"));
+    return api("POST", "/messages", {
+        from: process.env.TELNYX_PHONE_NUMBER.replace(/[\s\-()]/g, ""),
+        to: destination,
+        text: body
+    });
+};
+
 // ==========================================
 // Media-stream URL auth
 // The WebSocket endpoint is public by nature, so we sign the stream URL with
@@ -390,8 +419,8 @@ const sendSpeak = async (callControlId, text, voice) => {
                 err.status === 409 ||
                 /in progress|already (?:in|being)|busy/i.test(err.message || "");
             if (attempt < 6 && busy) {
-                console.warn("[telnyx] speak busy, retrying in 1500ms:", err.message);
-                await new Promise((r) => setTimeout(r, 1500));
+                console.warn("[telnyx] speak busy, retrying in 600ms:", err.message);
+                await new Promise((r) => setTimeout(r, 600));
                 continue;
             }
             throw err;
@@ -697,6 +726,9 @@ module.exports = {
     getConnectionId,
     getBaseUrl,
     hasTelnyx,
+    hasMessaging,
+    formatE164,
+    sendSms,
     mediaStreamUrl,
     verifyMediaStreamToken,
     api,

@@ -76,6 +76,11 @@ const attachWebSocket = (server) => {
         let chunks = [];
         let tailChunks = []; // customer speech captured while AI was still speaking
         let tailTimer = null;
+        let releaseTimer = null;
+        // Fast endpointing (~2.5s total response gap): 250ms silence after the
+        // customer stops, with a release-confirm check so buffered speech never
+        // fires while the customer is still talking.
+        const ENDPOINT_MS = 250;
         let lastVoiceAt = 0;
         let silenceStartedAt = 0;
         let processing = false;
@@ -180,6 +185,7 @@ const attachWebSocket = (server) => {
 
         const resetTurnState = () => {
             if (tailTimer) { clearTimeout(tailTimer); tailTimer = null; }
+            if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
             chunks = [];
             tailChunks = [];
             tailVoiceFrames = 0;
@@ -188,6 +194,31 @@ const attachWebSocket = (server) => {
             turnStartedAt = 0;
             lastVoiceAt = 0;
             pendingFlush = false;
+        };
+
+        // Once buffered customer speech is released, require a short silence
+        // confirmation before generating a reply. Previously this flushed
+        // immediately on 6 voice frames (~240ms), so the AI started speaking
+        // while the customer was still mid-sentence.
+        const scheduleReleaseFlush = (waitMs = ENDPOINT_MS) => {
+            if (releaseTimer || ended || controller.isEnded(ctx)) return;
+            releaseTimer = setTimeout(() => {
+                releaseTimer = null;
+                if (ended || controller.isEnded(ctx)) { resetTurnState(); return; }
+                if (controller.isSpeaking(ctx)) {
+                    scheduleReleaseFlush(Math.max(100, (ctx.speakingUntil || 0) - Date.now() + 100));
+                    return;
+                }
+                const quietMs = lastVoiceAt ? (Date.now() - lastVoiceAt) : 0;
+                if (quietMs < ENDPOINT_MS) {
+                    scheduleReleaseFlush(ENDPOINT_MS - quietMs);
+                    return;
+                }
+                if (chunks.length >= 4 && voiceFrames >= 6) {
+                    dbg("released speech confirmed silent " + quietMs + "ms");
+                    flushTurn("after-speech").catch(() => {});
+                }
+            }, Math.max(100, waitMs));
         };
 
         // Customer speech captured while the AI was speaking is NEVER dropped.
@@ -199,7 +230,7 @@ const attachWebSocket = (server) => {
                 tailTimer = null;
                 if (ended || controller.isEnded(ctx)) { resetTurnState(); return; }
                 if (controller.isSpeaking(ctx)) {
-                    scheduleTailFlush(Math.max(300, (ctx.speakingUntil || 0) - Date.now() + 300));
+                    scheduleTailFlush(Math.max(100, (ctx.speakingUntil || 0) - Date.now() + 100));
                     return;
                 }
                 if (tailVoiceFrames < 6) { tailChunks = []; tailVoiceFrames = 0; return; }
@@ -213,11 +244,12 @@ const attachWebSocket = (server) => {
                 lastVoiceAt = Date.now();
                 silenceStartedAt = Date.now();
                 dbg("buffered customer speech released chunks=" + chunks.length);
-                flushTurn("after-speech").catch(() => {});
+                scheduleReleaseFlush();
             }, Math.max(100, waitMs));
         };
 
         const flushTurn = async (reason) => {
+            if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
             if (ended || controller.isEnded(ctx)) {
                 resetTurnState();
                 return;
@@ -283,9 +315,9 @@ const attachWebSocket = (server) => {
                     chunks = [];
                     voiceFrames = 0;
                     pendingFlush = false;
-                    scheduleTailFlush(Math.max(300, (ctx.speakingUntil || 0) - Date.now() + 300));
+                    scheduleTailFlush(Math.max(100, (ctx.speakingUntil || 0) - Date.now() + 100));
                 } else if (pendingFlush && chunks.length >= 4 && voiceFrames >= 6 && lastVoiceAt) {
-                    const debounce = Math.max(0, 500 - (Date.now() - lastVoiceAt));
+                    const debounce = Math.max(0, ENDPOINT_MS - (Date.now() - lastVoiceAt));
                     setTimeout(() => {
                         if (!ended && !controller.isEnded(ctx) && !controller.isSpeaking(ctx)) {
                             flushTurn("queued").catch(() => {});
@@ -429,7 +461,7 @@ const attachWebSocket = (server) => {
                         if (isVoice) {
                             if (tailChunks.length < 180) tailChunks.push({ seq, ts, buf });
                             tailVoiceFrames++;
-                            scheduleTailFlush(Math.max(300, (ctx.speakingUntil || 0) - now + 300));
+                            scheduleTailFlush(Math.max(100, (ctx.speakingUntil || 0) - now + 100));
                         } else if (tailChunks.length && tailChunks.length < 180) {
                             tailChunks.push({ seq, ts, buf }); // trailing silence
                         }
@@ -458,12 +490,11 @@ const attachWebSocket = (server) => {
                         return;
                     }
 
-                    // 550ms endpointing: Roman Urdu sentences often have short
-                    // pauses ("bataiye... aur..."), so 350ms chopped words mid-
-                    // phrase. VAD stop events still flush sooner when Telnyx
-                    // reports a definite end of speech.
+                    // 250ms endpointing keeps the AI's reply gap near ~2.5s.
+                    // The release-confirm timer prevents buffered tail speech
+                    // from firing while the customer is still speaking.
                     const silenceMs = silenceStartedAt ? (now - silenceStartedAt) : 0;
-                    if (chunks.length >= 4 && voiceFrames >= 6 && lastVoiceAt && silenceMs > 550) {
+                    if (chunks.length >= 4 && voiceFrames >= 6 && lastVoiceAt && silenceMs > ENDPOINT_MS) {
                         await flushTurn("silence");
                     }
                 }
@@ -471,6 +502,10 @@ const attachWebSocket = (server) => {
             }
 
             if (evt.includes("vad") && (evt.includes("stop") || evt.includes("speech_end"))) {
+                // A VAD stop can fire on a brief mid-sentence pause. Only flush
+                // when the customer has actually been quiet past the endpoint.
+                if (controller.isSpeaking(ctx)) return;
+                if (lastVoiceAt && (Date.now() - lastVoiceAt) < ENDPOINT_MS) return;
                 await flushTurn("vad-stop");
                 return;
             }

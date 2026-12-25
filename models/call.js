@@ -77,6 +77,17 @@ const callSchema = new mongoose.Schema(
         default: ""
     },
 
+    // Optional Telnyx SMS follow-up sent when TELNYX_SMS_ENABLED=true.
+    smsSentTo: {
+        type: String,
+        default: ""
+    },
+
+    smsBody: {
+        type: String,
+        default: ""
+    },
+
     // ==========================
     // Call Provider / Telnyx
     // ==========================

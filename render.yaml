@@ -69,6 +69,8 @@ services:
         sync: false
 
       # --- Painless defaults (can also be overridden in dashboard) ---
+      - key: TELNYX_SMS_ENABLED
+        value: "false"
       - key: NGROK_URL
         value: ""
       - key: PAYMENT_MODE

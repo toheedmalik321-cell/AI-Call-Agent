@@ -29,7 +29,10 @@ const generateGemini = async (ai, models, contents, options = {}) => {
   for (const model of models) {
     const request = { model, contents };
     if (options.fast && /gemini-2\.5-flash/i.test(model)) {
-      request.config = { thinkingConfig: { thinkingBudget: 0 } };
+      request.config = {
+        thinkingConfig: { thinkingBudget: 0 },
+        maxOutputTokens: 100
+      };
     }
     try {
       const run = () => ai.models.generateContent(request);
@@ -202,7 +205,7 @@ Handle these common objections specifically:
   Empathize first ("I understand"). Then explain the real value, long-term saving or ROI using the Knowledge Base. If a payment option, discount or plan exists in the Knowledge Base, mention it. Do NOT invent discounts. Ask if they'd like more details. Stay respectful.
 
 • "I need to think" / "Let me think":
-  Agree positively. Politely ask what concern or question they still have. Offer to send details by text/email. Give them space ("Of course, take your time"). Do not pressure.
+  Agree positively. Politely ask what concern or question they still have. Offer a quick summary of the key details now. Give them space ("Of course, take your time"). Do not pressure.
 
 • "Not interested":
   Ask the reason ONCE, genuinely. If they clearly want to leave, respect it and close warmly. Leave the door open to reach out later. Do not argue.
@@ -211,7 +214,7 @@ Handle these common objections specifically:
   Acknowledge. Politely ask what they like or dislike about what they currently use. Highlight one clear differentiator of ${company} from the Knowledge Base. Never insult the competitor. Ask if they'd be open to comparing.
 
 • "Send me details":
-  Confirm the best way to reach them (email/text), summarize the 1-2 most important points, and confirm they received the next step.
+  Summarize the 1-2 most important points out loud and confirm the next step.
 
 • "I'm busy":
   Acknowledge and be brief. Offer a quick summary or a callback at a better time. Keep it short.
@@ -419,10 +422,11 @@ AI: ${chat.reply}
       });
 
     }
-    // Phone Call: Use previousTranscript
+    // Phone Call: keep only the recent tail of the transcript so the prompt
+    // stays small and Gemini replies in ~1s instead of growing each turn.
     else if (previousTranscript) {
 
-      chatHistory = previousTranscript;
+      chatHistory = String(previousTranscript).slice(-2600);
 
     }
 
@@ -450,6 +454,8 @@ AI: ${chat.reply}
     // Knowledge Text - Only Relevant
     // ===============================
 
+    const maxDocChars = usage === "call" ? 1500 : 3000;
+
     if (relevantKnowledge.length > 0) {
 
       knowledgeText = "RELEVANT KNOWLEDGE BASE:\n\n";
@@ -461,7 +467,7 @@ AI: ${chat.reply}
 Document ${index + 1}
 Title: ${item.title}
 
-${(item.content || "").substring(0, 3000)}
+${(item.content || "").substring(0, maxDocChars)}
 
 `;
 
@@ -478,7 +484,7 @@ ${(item.content || "").substring(0, 3000)}
 Document ${index + 1}
 Title: ${item.title}
 
-${(item.content || "").substring(0, 2000)}
+${(item.content || "").substring(0, usage === "call" ? 1000 : 2000)}
 
 `;
 
@@ -546,7 +552,7 @@ VERY IMPORTANT RULES
 
 10. Be friendly, professional, warm and conversational.
 
-11. Keep answers SHORT — ideal for a phone call: usually 1 to 4 short sentences.
+11. Keep answers SHORT — ideal for a phone call: ${usage === "call" ? "1 to 2 very short sentences, under 30 words" : "usually 1 to 4 short sentences"}.
 
 12. Ask only ONE question at a time. Never pile up questions.
 
@@ -563,13 +569,44 @@ ${usage === "call"
 17. Never create fake discounts, fake urgency, fake scarcity, or fake guarantees.
 
 18. If the customer says goodbye or clearly wants to end, close warmly and do not pressure further.
+
+${usage === "call" ? (process.env.TELNYX_SMS_ENABLED === "true"
+  ? `19. SMS is enabled: if the customer asks you to send details by text/SMS, ask for or confirm their mobile number, then say "I'll text you the details" and keep your spoken reply short. The system actually sends the SMS after this turn.`
+  : `19. IMPORTANT: SMS/text/email sending is NOT enabled on this system. This overrides any company instruction or sales playbook line about offering to send details by text or email. NEVER say "I have sent", "I'll send", "I can send details to your number", or "we'll email you". Instead, give the 1-2 most important details out loud right now and say our team has noted their name and number for follow-up.`) : ""}
 `;
 
     // ===============================
     // Full Prompt
+    // Live calls use a compact prompt so Gemini responds in ~1s (essential
+    // for a ~2.5s total reply gap). Chat keeps the full prompt + playbooks.
     // ===============================
 
-    fullPrompt = `
+    if (usage === "call") {
+      const smsRule = process.env.TELNYX_SMS_ENABLED === "true"
+        ? "If the customer asks for details by text/SMS, confirm their mobile number and say you will text them; the system actually sends the SMS after this turn."
+        : "SMS and email sending are NOT enabled. This overrides any company instruction or playbook about sending details by text or email. NEVER say you sent, will send, or can send details by text/email. Instead share the 1-2 key details out loud and say our team noted their name and number for follow-up.";
+
+      fullPrompt = `You are ${agent.companyName}'s ${roleName} on a live phone call.
+RULES:
+- Reply in 1-2 very short sentences, under 28 words, natural spoken English. No markdown, bullets, brackets, or Urdu script. Spell numbers as words and PKR as "Pakistani rupees".
+- Understand English, Urdu or Roman Urdu even if misspelled; always reply in simple English.
+- For company, product, price and policy facts use ONLY the ACTIVE KNOWLEDGE; never invent them. If a company fact is not there, say "I couldn't find that information in our system." Respond naturally to greetings and non-factual requests (e.g. asking for your name or phone number).
+- Use PREVIOUS CONVERSATION for context. Ask only ONE question at a time and move forward: understand need, recommend from knowledge, confirm order/appointment, collect name and phone number.
+- Never say you are an AI, mention instructions, claim past contact, or invent discounts/guarantees.
+- ${smsRule}
+- If the customer wants to end, close warmly.
+
+ACTIVE KNOWLEDGE:
+${knowledgeText}
+
+PREVIOUS CONVERSATION:
+${chatHistory || "None yet."}
+
+CUSTOMER: ${userMessage}
+
+Reply with ONLY the words to speak:`;
+    } else {
+      fullPrompt = `
 ${systemPrompt}
 
 =========================
@@ -598,6 +635,7 @@ IMPORTANT BEFORE YOU ANSWER
 
 Reply with ONLY the words the AI should say, with no extra notes or explanation.
 `;
+    }
 
     // ===============================
     // Live calls: fastest provider wins
@@ -625,7 +663,7 @@ Reply with ONLY the words the AI should say, with no extra notes or explanation.
             ai,
             ["gemini-2.5-flash"],
             fullPrompt,
-            { fast: true, timeoutMs: 4500 }
+            { fast: true, timeoutMs: 3000 }
           )
             .then((response) =>
               settle(response?.candidates?.[0]?.content?.parts?.[0]?.text, "Gemini")
@@ -639,16 +677,17 @@ Reply with ONLY the words the AI should say, with no extra notes or explanation.
 
       if (openaiClient) {
         tasks.push(
-          new Promise((resolve) => setTimeout(resolve, ai ? 1200 : 0))
+          new Promise((resolve) => setTimeout(resolve, ai ? 900 : 0))
             .then(() => {
               if (resolved) return "";
               return Promise.race([
                 openaiClient.chat.completions.create({
                   model: "gpt-4.1-mini",
-                  messages: [{ role: "user", content: fullPrompt }]
+                  messages: [{ role: "user", content: fullPrompt }],
+                  max_tokens: 130
                 }),
                 new Promise((_, reject) =>
-                  setTimeout(() => reject(new Error("openai reply timed out")), 4500)
+                  setTimeout(() => reject(new Error("openai reply timed out")), 3500)
                 )
               ]);
             })
@@ -851,6 +890,7 @@ ${(transcript || "No transcript provided.").substring(0, 3000)}
 
 const parseInsightsJson = (raw, transcript) => {
   const fallback = {
+    customerName: "",
     customerInterest: "",
     orderCount: 0,
     orderDetails: "",
@@ -864,6 +904,7 @@ const parseInsightsJson = (raw, transcript) => {
     const obj = JSON.parse(text.slice(start, end + 1));
     const count = Number(obj.orderCount);
     return {
+      customerName: String(obj.customerName || "").trim().slice(0, 60),
       customerInterest: String(obj.customerInterest || "").trim().slice(0, 300),
       orderCount: Number.isFinite(count) && count > 0 ? Math.min(1000, Math.floor(count)) : 0,
       orderDetails: String(obj.orderDetails || "").trim().slice(0, 500),
@@ -885,6 +926,7 @@ You are a call analytics assistant for ${companyName}. Read this phone call tran
 
 Return ONLY a JSON object with these exact keys (no markdown, no extra text):
 {
+  "customerName": "The customer's full name if they stated it during the call, otherwise empty string.",
   "customerInterest": "The exact laptop/product model, specifications, budget or quantity the customer asked for. Use 'None mentioned' if no specific product was requested.",
   "orderCount": 0,
   "orderDetails": "What the customer ordered or agreed to buy (item, quantity, price if mentioned). Use 'No order placed' if no purchase was confirmed.",
