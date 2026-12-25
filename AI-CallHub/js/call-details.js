@@ -61,6 +61,12 @@ async function loadCall() {
         // Show the voice actually used on the call, not just the agent's
         // current setting. Labels keep the page readable.
         const voiceLabels = {
+            "Telnyx.KokoroTTS.af_heart": "Allie · Kokoro Female (Soft & Likable)",
+            "Telnyx.KokoroTTS.af_bella": "Cindy · Kokoro Female (Warm)",
+            "Telnyx.KokoroTTS.af_sarah": "Quinn · Kokoro Female (Polished)",
+            "Telnyx.KokoroTTS.am_michael": "Nolan · Kokoro Male (Soft & Likable)",
+            "Telnyx.KokoroTTS.am_adam": "Graham · Kokoro Male (Assured)",
+            "Telnyx.KokoroTTS.am_liam": "Kurt · Kokoro Male (Warm Support)",
             "Telnyx.KokoroTTS.af": "Allie · Kokoro Female (Soft & Likable)",
             "Telnyx.KokoroTTS.am": "Nolan · Kokoro Male (Soft & Likable)",
             alice: "Allie · Soft & Likable Female",

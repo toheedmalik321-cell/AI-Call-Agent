@@ -34,17 +34,23 @@ async function loadAgent() {
 
     document.getElementById("role").value = data.data.role;
 
-    const savedVoice = String(data.data.voice || "alice").toLowerCase();
+    const savedVoice = String(data.data.voice || "alice").trim();
     const legacyVoice = {
-        man: "nolan",
-        male: "nolan",
-        woman: "alice",
-        female: "alice",
-        "Telnyx.KokoroTTS.am": "nolan",
-        "Telnyx.KokoroTTS.af": "alice"
+        alice: "alice", woman: "alice", female: "alice",
+        cindy: "cindy", quinn: "quinn",
+        man: "nolan", male: "nolan",
+        nolan: "nolan", graham: "graham", kurt: "kurt",
+        "Telnyx.KokoroTTS.af_heart": "alice",
+        "Telnyx.KokoroTTS.af_bella": "cindy",
+        "Telnyx.KokoroTTS.af_sarah": "quinn",
+        "Telnyx.KokoroTTS.am_michael": "nolan",
+        "Telnyx.KokoroTTS.am_adam": "graham",
+        "Telnyx.KokoroTTS.am_liam": "kurt",
+        "Telnyx.KokoroTTS.af": "alice",
+        "Telnyx.KokoroTTS.am": "nolan"
     };
     const voiceSelect = document.getElementById("voice");
-    const mappedVoice = legacyVoice[savedVoice] || savedVoice;
+    const mappedVoice = legacyVoice[savedVoice] || legacyVoice[savedVoice.toLowerCase()] || "alice";
     voiceSelect.value = [...voiceSelect.options].some((o) => o.value === mappedVoice)
         ? mappedVoice
         : "alice";

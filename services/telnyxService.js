@@ -173,48 +173,74 @@ const normalizeForSpeech = (text) =>
         .trim();
 
 // === Voice configuration ===
-// Using Telnyx KokoroTTS voices for "soft likable and very smooth"
-// bilingual quality. Kokoro TTS is optimized for natural, expressive
-// speech with low latency — ideal for customer service scenarios like
-// Telenor/Jazz-style phone interactions.
-//
-// Voice code: af = American female, am = American male, bf = British female,
-// bm = British male. These provide the warm, professional tone you described.
+// Telnyx KokoroTTS hosted voices — soft, likable, very smooth customer-service
+// tone (Telenor/Jazz style). IDs are verified against the live
+// /v2/text-to-speech/voices endpoint. Bare "Telnyx.KokoroTTS.af"/"am" are NOT
+// valid voices and make the speak action fail (no audible AI speech).
 const VOICE_STYLE = {
-    // Soft, likable female voice — warm and conversational
-    female: "Telnyx.KokoroTTS.af",
-    // Soft, likable male voice — calm and reassuring
-    male: "Telnyx.KokoroTTS.am"
+    // Warm, friendly, smooth American female
+    female: "Telnyx.KokoroTTS.af_heart",
+    // Warm, calm, smooth American male
+    male: "Telnyx.KokoroTTS.am_michael"
 };
 
-// Map legacy UI values (alice/man/woman) to the new Kokoro TTS voices
-// so every existing agent automatically gets the new smooth voice.
+// Every UI option value and legacy alias maps to a valid KokoroTTS voice ID.
 const VOICE_MAP = {
-    // Female-mapped values (UI option values + legacy aliases)
-    alice: VOICE_STYLE.female,
-    woman: VOICE_STYLE.female,
-    female: VOICE_STYLE.female,
-    cindy: VOICE_STYLE.female,
-    quinn: VOICE_STYLE.female,
+    // Female options + legacy aliases
+    alice: "Telnyx.KokoroTTS.af_heart",
+    woman: "Telnyx.KokoroTTS.af_heart",
+    female: "Telnyx.KokoroTTS.af_heart",
+    cindy: "Telnyx.KokoroTTS.af_bella",
+    quinn: "Telnyx.KokoroTTS.af_sarah",
 
-    // Male-mapped values (UI option values + legacy aliases)
-    man: VOICE_STYLE.male,
-    male: VOICE_STYLE.male,
-    nolan: VOICE_STYLE.male,
-    graham: VOICE_STYLE.male,
-    kurt: VOICE_STYLE.male
+    // Male options + legacy aliases
+    man: "Telnyx.KokoroTTS.am_michael",
+    male: "Telnyx.KokoroTTS.am_michael",
+    nolan: "Telnyx.KokoroTTS.am_michael",
+    graham: "Telnyx.KokoroTTS.am_adam",
+    kurt: "Telnyx.KokoroTTS.am_liam",
+
+    // Bare/invalid values saved by earlier voice configs
+    "telnyx.kokorotts.af": "Telnyx.KokoroTTS.af_heart",
+    "telnyx.kokorotts.am": "Telnyx.KokoroTTS.am_michael"
 };
+
+// Live Telnyx KokoroTTS voice catalog (36 hosted voices). Only these are
+// allowed as pass-through so a stale/bad voice never silences a call again.
+const VALID_KOKORO_VOICES = new Set([
+    "Telnyx.KokoroTTS.af_alloy", "Telnyx.KokoroTTS.af_aoede",
+    "Telnyx.KokoroTTS.af_bella", "Telnyx.KokoroTTS.af_heart",
+    "Telnyx.KokoroTTS.af_jessica", "Telnyx.KokoroTTS.af_kore",
+    "Telnyx.KokoroTTS.af_nova", "Telnyx.KokoroTTS.af_river",
+    "Telnyx.KokoroTTS.af_sarah", "Telnyx.KokoroTTS.af_sky",
+    "Telnyx.KokoroTTS.am_adam", "Telnyx.KokoroTTS.am_echo",
+    "Telnyx.KokoroTTS.am_eric", "Telnyx.KokoroTTS.am_fenrir",
+    "Telnyx.KokoroTTS.am_liam", "Telnyx.KokoroTTS.am_michael",
+    "Telnyx.KokoroTTS.am_onyx", "Telnyx.KokoroTTS.am_puck",
+    "Telnyx.KokoroTTS.am_santa",
+    "Telnyx.KokoroTTS.bf_alice", "Telnyx.KokoroTTS.bf_emma",
+    "Telnyx.KokoroTTS.bf_isabella", "Telnyx.KokoroTTS.bf_lily",
+    "Telnyx.KokoroTTS.bm_daniel", "Telnyx.KokoroTTS.bm_fable",
+    "Telnyx.KokoroTTS.bm_george", "Telnyx.KokoroTTS.bm_lewis",
+    "Telnyx.KokoroTTS.ef_dora", "Telnyx.KokoroTTS.em_alex",
+    "Telnyx.KokoroTTS.em_santa", "Telnyx.KokoroTTS.ff_siwis",
+    "Telnyx.KokoroTTS.if_sara", "Telnyx.KokoroTTS.im_nicola",
+    "Telnyx.KokoroTTS.pf_dora", "Telnyx.KokoroTTS.pm_alex",
+    "Telnyx.KokoroTTS.pm_santa"
+]);
 
 // Default voice when none is saved or recognized.
 const DEFAULT_VOICE = VOICE_STYLE.female;
 
-// Resolve a voice string to a valid provider voice ID.
-// UI values (alice/man/woman etc.) map to the new Kokoro TTS voices;
-// an explicit provider voice ID is passed through.
+// Resolve any saved voice value to a real, hosted Telnyx KokoroTTS voice ID.
 const resolveVoice = (voice) => {
     const raw = String(voice || "").trim();
-    if (VOICE_MAP[raw.toLowerCase()]) return VOICE_MAP[raw.toLowerCase()];
-    if (/^[A-Za-z0-9_.:-]+$/.test(raw)) return raw;
+    if (!raw) return DEFAULT_VOICE;
+    const lower = raw.toLowerCase();
+    if (VOICE_MAP[lower]) return VOICE_MAP[lower];
+    if (VALID_KOKORO_VOICES.has(raw)) return raw;
+    // Old provider IDs (Polly/NaturalHD/Ultra): keep the intended gender.
+    if (/matthew|male|nolan|graham|kurt|am_/i.test(raw)) return VOICE_STYLE.male;
     return DEFAULT_VOICE;
 };
 
