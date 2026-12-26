@@ -127,8 +127,7 @@ Signed webhooks -> POST /telnyx/incoming
    • call.answered -> onAnswered()
        - loads the user's active agent
        - creates a Call record (status: "calling", Telnyx IDs saved)
-       - speaks the AI greeting via Telnyx <Speak>
-       - opens a signed media-stream WebSocket for customer audio
+       - opens a signed media-stream WebSocket for customer audio (no AI greeting: the customer speaks first, the AI replies after the transcribed turn)
    │
    ▼
 Customer speaks ── media stream -> Gemini transcription

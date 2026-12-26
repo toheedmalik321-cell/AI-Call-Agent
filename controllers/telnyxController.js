@@ -23,12 +23,6 @@ const END_WORDS = [
     "close the call"
 ];
 
-const START_PROMPT = `You are starting a new phone conversation with a customer.
-Important instructions:
-- Introduce only the company name given in your context.
-- Do NOT invent a name for yourself and never output placeholder text or brackets.
-- Say a short greeting (1-2 sentences) as a helpful assistant, then ask one simple opening question.`;
-
 // While the agent is speaking, inbound audio must not be fed to STT: otherwise
 // its own TTS can be transcribed as fake customer turns on some setups.
 // Fallback only. The real end of speech comes from Telnyx's `call.speak.ended`
@@ -632,21 +626,11 @@ const onAnswered = async (evt) => {
             details: { callControlId: evt.callControlId, role, voice, agentId }
         });
 
-        const greeting = await generateAIResponse(
-            START_PROMPT,
-            role,
-            agent.user.toString(),
-            null,
-            "",
-            "call",
-            agentId
-        );
-
-        console.log("Telnyx greeting:", greeting);
-
-        await Call.findByIdAndUpdate(call._id, {
-            transcript: "AI:\n" + greeting + "\n\n"
-        });
+        // The call is customer-initiated: the customer calls us and speaks
+        // first. Do not generate or speak a greeting before the media stream
+        // opens; the AI answers only after the customer's speech is
+        // transcribed. See the call prompt rules so replies stay short,
+        // natural and grounded in the active knowledge.
 
         const streamId = "ai-" + call._id.toString();
 
@@ -681,19 +665,8 @@ const onAnswered = async (evt) => {
             });
         }
 
-        // Speak the greeting, then open the media stream for STT. `voice` is
-        // the agent's saved choice mapped to a valid Telnyx provider voice.
-        const greetingCtx = activeCalls.get(streamId);
-        markSpeaking(greetingCtx, greeting);
-        try {
-            await telnyx.sendSpeak(evt.callControlId, greeting, voice);
-            // Do NOT call markSpeaking again here: call.speak.ended may already
-            // have cleared the mute while the TTS HTTP request was in flight.
-        } catch (speakErr) {
-            const streamCtx = activeCalls.get(streamId);
-            if (streamCtx) streamCtx.speakingUntil = 0;
-            throw speakErr;
-        }
+        // Open the media stream for STT immediately. The AI does not speak
+        // until the customer speaks and the turn is transcribed.
         await telnyx.sendMediaStreamStart(evt.callControlId, streamId, wsUrl(streamId));
 
     } catch (err) {
