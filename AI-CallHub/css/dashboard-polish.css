@@ -179,14 +179,14 @@ body:has(#startCall) .section-card:hover::after {
 
 /* ==================== SIDEBAR — QUIET FROSTED RAIL ==================== */
 body:has(#startCall) .app-sidebar {
-  width: 17rem;
+  width: 272px;
   min-height: 100vh;
-  padding: 1.6rem 1rem;
-  background: linear-gradient(180deg, rgba(9, 13, 27, 0.78), rgba(5, 7, 15, 0.74)) !important;
+  padding: 24px 16px !important;
+  background: linear-gradient(180deg, rgba(12, 16, 35, 0.72), rgba(5, 7, 18, 0.76)) !important;
   backdrop-filter: blur(30px) saturate(135%);
   -webkit-backdrop-filter: blur(30px) saturate(135%);
-  border-right: 1px solid var(--hairline) !important;
-  box-shadow: 20px 0 60px -30px rgba(0, 0, 0, 0.7), inset -1px 0 0 rgba(255, 255, 255, 0.03) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 20px 0 56px rgba(0, 0, 0, 0.3), inset -1px 0 0 rgba(255, 255, 255, 0.05) !important;
 }
 body:has(#startCall) .app-sidebar > a[href="/dashboard"] {
   display: inline-block;
@@ -298,28 +298,34 @@ body:has(#startCall) main > div:first-of-type > * {
 }
 
 body:has(#startCall) #welcome {
-  font-size: clamp(2.125rem, 3.2vw, 2.75rem) !important;
-  line-height: 1.08;
-  letter-spacing: -0.045em;
+  font-size: 40px !important;
+  line-height: 48px !important;
+  letter-spacing: -0.035em !important;
   font-weight: 800 !important;
-  background: linear-gradient(100deg, #ffffff 0%, #e0f2fe 36%, #a5c8ff 68%, #c4b5fd 100%);
+  max-width: none !important;
+  width: 100% !important;
+  display: block;
+  margin: 0;
+  background: linear-gradient(100deg, #ffffff 0%, #dbeeff 34%, #93c5fd 64%, #c4b5fd 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent !important;
   -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 18px rgba(125, 211, 252, 0.22));
 }
 body:has(#startCall) #welcome span {
-  background: linear-gradient(95deg, #7dd3fc, #a5b4fc 58%, #d8b4fe);
+  background: linear-gradient(95deg, #93c5fd 0%, #a5b4fc 55%, #d8b4fe 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent !important;
   -webkit-text-fill-color: transparent;
 }
 body:has(#startCall) main > div:first-of-type p.text-slate-400 {
-  color: var(--text-secondary) !important;
-  font-size: 0.875rem;
-  line-height: 1.55;
-  margin-top: 0.55rem !important;
+  color: #9fb0ce !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+  margin-top: 8px !important;
+  max-width: 52ch;
 }
 body:has(#startCall) .status-dot {
   background: var(--mint) !important;
@@ -330,17 +336,20 @@ body:has(#startCall) .status-dot {
 /* Recessed lit glass wells */
 body:has(#startCall) #callAgent,
 body:has(#startCall) #callTo {
-  min-height: 3.05rem;
-  padding: 0.7rem 0.95rem !important;
-  border-radius: var(--radius-chip) !important;
-  background: var(--surface-inset) !important;
-  border: 1px solid var(--hairline) !important;
-  color: var(--text-primary) !important;
-  font-size: 0.875rem;
+  min-height: 46px;
+  height: 46px;
+  border-radius: 12px !important;
+  padding: 0 14px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(7, 10, 22, 0.48)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #f4f8ff !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+  font-weight: 500 !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.2) !important;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 8px 18px rgba(0, 0, 0, 0.16);
+  transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease, background .22s ease;
 }
 body:has(#startCall) #callAgent:hover,
 body:has(#startCall) #callTo:hover {
@@ -375,6 +384,9 @@ body:has(#startCall) #startCall {
   font-size: 0.875rem;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center;
   box-shadow:
     0 14px 32px -12px rgba(79, 140, 255, 0.62),
     0 0 26px -8px rgba(139, 92, 246, 0.42),
@@ -423,15 +435,20 @@ body:has(#startCall) #startCall:disabled::before { display: none; }
 
 /* ==================== RECENT NUMBERS — SLIM QUIET TOKENS ==================== */
 body:has(#startCall) #recentNumbersBar {
-  gap: 0.55rem;
-  margin-bottom: 1.35rem !important;
+  gap: 8px 10px;
+  margin-bottom: 24px !important;
+  align-items: center !important;
+  min-height: 32px;
 }
 body:has(#startCall) #recentNumbersBar > span {
-  color: var(--text-muted) !important;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  color: #8fa2c2 !important;
+  font-size: 11px !important;
+  line-height: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
   text-transform: uppercase;
+  margin-right: 6px;
+  white-space: nowrap;
 }
 body:has(#startCall) #recentNumbersList { gap: 0.5rem; }
 body:has(#startCall) #recentNumbersList button[data-action="pick-recent-number"] {
@@ -494,27 +511,34 @@ body:has(#startCall) #callStatusPanel > div.absolute.inset-x-0.top-0 {
 }
 body:has(#startCall) #callStatusPanel h2,
 body:has(#startCall) #usagePanel h2 {
-  color: var(--text-primary);
-  font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: 16px !important;
+  line-height: 24px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  text-transform: none !important;
+  color: #f4f8ff !important;
+  margin: 0;
 }
 body:has(#startCall) #callStatusText,
 body:has(#startCall) #usageText {
-  color: var(--text-secondary) !important;
-  font-size: 0.875rem;
-  line-height: 1.55;
+  font-size: 14px !important;
+  line-height: 20px !important;
+  color: #9fb0ce !important;
+  margin-top: 4px !important;
 }
 body:has(#startCall) #callStatusBadge {
-  border-radius: var(--radius-chip);
-  padding: 0.3rem 0.75rem;
-  background: rgba(255, 255, 255, 0.05) !important;
-  border-color: var(--hairline-strong) !important;
-  color: var(--text-secondary) !important;
-  font-weight: 600;
+  font-size: 11px !important;
+  line-height: 16px !important;
+  font-weight: 700 !important;
   letter-spacing: 0.02em;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  padding: 6px 12px !important;
+  border-radius: 999px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 /* Semantic status dot + badge mapping (JS swaps Tailwind color classes) */
 body:has(#startCall) #callStatusDot.bg-slate-500 {
@@ -602,10 +626,10 @@ body:has(#startCall) #usageBar.from-rose-500 {
   box-shadow: 0 0 16px rgba(251, 113, 133, 0.45);
 }
 body:has(#startCall) #usageHint {
-  color: var(--text-muted) !important;
-  font-size: 0.75rem;
-  margin-top: 0.55rem !important;
-  line-height: 1.55;
+  color: #8d9fbb !important;
+  font-size: 12px !important;
+  line-height: 18px !important;
+  margin-top: 10px !important;
 }
 body:has(#startCall) #usageUpgradeLink {
   border-radius: var(--radius-chip);
@@ -657,16 +681,19 @@ body:has(#startCall) .quick-card:hover > div:first-child {
   box-shadow: 0 14px 28px -10px rgba(79, 140, 255, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.44);
 }
 body:has(#startCall) .quick-card h3 {
-  font-size: 1.0625rem;
-  font-weight: 700;
+  font-size: 15px !important;
+  line-height: 22px !important;
+  font-weight: 700 !important;
+  color: #f4f8ff;
   letter-spacing: -0.02em;
-  color: var(--text-primary);
+  margin: 0;
 }
 body:has(#startCall) .quick-card p {
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
-  line-height: 1.55;
-  margin-top: 0.25rem;
+  color: #9aacc8;
+  font-size: 12px !important;
+  line-height: 18px !important;
+  margin-top: 6px;
+  max-width: 22ch;
 }
 
 /* ==================== METRIC RIBBON — ONE CONTINUOUS INSTRUMENT BAND ==================== */
@@ -740,26 +767,27 @@ body:has(#startCall) .stat-card:hover {
   transform: none !important;
 }
 body:has(#startCall) .stat-card p {
-  color: var(--text-muted) !important;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  color: #9aacc8;
+  font-size: 11px !important;
+  line-height: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
   text-transform: uppercase;
+  margin: 0;
 }
 body:has(#startCall) .stat-card > div {
-  margin-top: 0.55rem;
-  font-size: clamp(1.65rem, 2.2vw, 2rem) !important;
-  line-height: 1.05;
+  margin-top: 8px;
+  font-size: 28px !important;
+  line-height: 32px !important;
   font-weight: 800 !important;
   letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  background: linear-gradient(120deg, #ffffff 0%, #e0f2fe 42%, #c4b5fd 100%);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: #f4f8ff !important;
+  background: linear-gradient(120deg, #ffffff 0%, #cfe9ff 42%, #c4b5fd 100%);
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent !important;
   -webkit-text-fill-color: transparent;
-  text-shadow: none !important;
-  filter: drop-shadow(0 0 12px rgba(125, 211, 252, 0.18));
+  filter: drop-shadow(0 0 14px rgba(125, 211, 252, 0.24));
 }
 
 /* ==================== ANALYTICS TRIPTYCH ==================== */
@@ -775,16 +803,18 @@ body:has(#startCall) main > div.grid:has(#weeklyChart) > .section-card {
 }
 body:has(#startCall) .section-card h2,
 body:has(#startCall) .section-card h3 {
-  color: var(--text-primary);
-  font-size: 1.0625rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  color: #f4f8ff;
+  font-size: 16px !important;
+  line-height: 24px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  margin: 0;
 }
 body:has(#startCall) .section-card .text-slate-500,
 body:has(#startCall) .section-card .text-slate-400 {
-  color: var(--text-secondary) !important;
-  font-size: 0.75rem;
-  line-height: 1.55;
+  color: #96a9c7 !important;
+  font-size: 12px !important;
+  line-height: 18px !important;
 }
 body:has(#startCall) main > div.grid:has(#weeklyChart) span.bg-teal-500\/10 {
   border: 1px solid rgba(52, 211, 153, 0.24);
@@ -875,13 +905,14 @@ body:has(#startCall) main > div.grid.lg\:grid-cols-2 > .section-card {
   background-color: rgba(9, 13, 27, 0.36) !important;
 }
 body:has(#startCall) .section-card a.text-teal-300 {
-  color: var(--accent-ice) !important;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  padding: 0.3rem 0.55rem;
-  margin: -0.3rem -0.55rem;
-  border-radius: 0.55rem;
-  transition: color 0.2s ease, background 0.2s ease;
+  color: #8ad7ff !important;
+  font-size: 13px !important;
+  line-height: 20px !important;
+  font-weight: 600 !important;
+  padding: 4px 0;
+  border-radius: 6px;
+  transition: color .2s ease, text-shadow .2s ease, opacity .2s ease;
+  white-space: nowrap;
 }
 body:has(#startCall) .section-card a.text-teal-300:hover {
   color: #e0f2fe !important;
@@ -1000,6 +1031,35 @@ body:has(#startCall) ::-webkit-scrollbar-thumb:hover {
   background-clip: padding-box;
 }
 
+
+
+/* Row alignment polish */
+body:has(#startCall) .section-card .flex.items-center.justify-between.mb-6,
+body:has(#startCall) .section-card .flex.items-center.justify-between.mb-5 { align-items: flex-start !important; gap: 16px; min-height: 52px; }
+body:has(#startCall) .section-card .flex.items-center.justify-between.mb-6 > div:first-child,
+body:has(#startCall) .section-card .flex.items-center.justify-between.mb-5 > div:first-child { min-width: 0; }
+body:has(#startCall) .section-card a.text-teal-300 { align-self: flex-start; margin-top: 2px; }
+body:has(#startCall) #recentNumbersBar { align-items: center !important; }
+body:has(#startCall) #recentNumbersList { display:flex !important; align-items:center !important; gap:8px !important; flex-wrap:wrap; }
+body:has(#startCall) #recentNumbersList > * { display:inline-flex !important; align-items:center !important; min-height:30px; }
+body:has(#startCall) #statusLegend { margin-top: 10px !important; }
+body:has(#startCall) main .section-card .space-y-4 > div > span:first-child { font-size: 14px !important; line-height: 20px !important; }
+body:has(#startCall) main .section-card .space-y-4 > div > span:last-child { font-size: 12px !important; line-height: 18px !important; }
+body:has(#startCall) #recentCalls .rounded-full,
+body:has(#startCall) #recentChats .rounded-full,
+body:has(#startCall) #recentAgents .rounded-full,
+body:has(#startCall) #recentKnowledge .rounded-full { display:inline-flex !important; align-items:center !important; line-height:16px !important; min-height:24px; padding:4px 10px !important; }
+/* Final typography guardrails */
+body:has(#startCall) .text-xs { font-size: 12px !important; line-height: 18px !important; }
+body:has(#startCall) .text-sm { font-size: 14px !important; line-height: 20px !important; }
+body:has(#startCall) .text-lg { font-size: 16px !important; line-height: 24px !important; }
+body:has(#startCall) .text-xl { font-size: 20px !important; line-height: 28px !important; }
+body:has(#startCall) .text-2xl { font-size: 24px !important; line-height: 32px !important; }
+body:has(#startCall) .text-3xl, body:has(#startCall) .text-4xl { line-height: 1.2 !important; }
+body:has(#startCall) button, body:has(#startCall) input, body:has(#startCall) select, body:has(#startCall) a { font-size: inherit; }
+body:has(#startCall) #statusLegend { font-size: 12px !important; line-height: 18px !important; display: inline-flex; align-items: center; }
+body:has(#startCall) .section-card .flex.items-center.justify-between.mb-6,
+body:has(#startCall) .section-card .flex.items-center.justify-between.mb-5 { align-items: flex-start !important; gap: 16px; }
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1023px) {
   body:has(#startCall) .app-sidebar {
@@ -1038,26 +1098,51 @@ body:has(#startCall) ::-webkit-scrollbar-thumb:hover {
   }
   body:has(#startCall) main > div:first-of-type > div:last-child {
     width: 100%;
-    flex-wrap: nowrap;
+    display: grid !important;
+    grid-template-columns: minmax(180px, 220px) minmax(220px, 1fr) auto !important;
+    align-items: center !important;
+    gap: 12px !important;
   }
-  body:has(#startCall) #callAgent { width: 13rem !important; }
-  body:has(#startCall) #callTo {
-    flex: 1 1 0 !important;
-    width: auto !important;
-    min-width: 0;
-  }
-  body:has(#startCall) #startCall { width: auto !important; }
+  body:has(#startCall) #callAgent { width: 100% !important; min-width: 0 !important; }
+  body:has(#startCall) #callTo { width: 100% !important; min-width: 0 !important; }
+  body:has(#startCall) #startCall { width: auto !important; min-width: 200px; }
 }
 @media (max-width: 767px) {
-  body:has(#startCall) main > div:first-of-type {
-    padding: 1.2rem;
-    border-radius: var(--radius-panel) !important;
+  body:has(#startCall) .flex.min-h-screen { display: block; }
+  body:has(#startCall) .app-sidebar {
+    width: 100%;
+    min-height: auto;
+    padding: 16px;
+    border-right: 0 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
   }
-  body:has(#startCall) main > div:first-of-type > div:last-child { flex-wrap: wrap; }
+  body:has(#startCall) .app-sidebar > a[href="/dashboard"] { margin-bottom: 14px; display:block; }
+  body:has(#startCall) .app-sidebar nav {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    overflow: visible !important;
+  }
+  body:has(#startCall) .app-sidebar-link {
+    justify-content: flex-start;
+    min-height: 42px;
+    padding: 10px 12px !important;
+    font-size: 13px !important;
+    min-width: 0;
+    width: 100%;
+  }
+  body:has(#startCall) .app-sidebar-link span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display:block; }
+  body:has(#startCall) .app-sidebar-logout { margin-top: 12px; width: 100%; }
+  body:has(#startCall) main { padding: 16px; }
+  body:has(#startCall) main > div:first-of-type {
+    padding: 20px;
+    border-radius: 16px !important;
+  }
+  body:has(#startCall) main > div:first-of-type > div:last-child { display:grid !important; grid-template-columns: 1fr !important; gap: 10px !important; }
   body:has(#startCall) #callAgent,
   body:has(#startCall) #callTo,
-  body:has(#startCall) #startCall { width: 100% !important; justify-content: center; }
-  body:has(#startCall) .stat-card p { font-size: 0.625rem; }
+  body:has(#startCall) #startCall { width: 100% !important; min-width: 0 !important; justify-content: center; }
+  body:has(#startCall) .stat-card p { font-size: 11px !important; }
 }
 @media (max-width: 480px) {
   body:has(#startCall) main { padding: 1rem 0.85rem 2rem; }

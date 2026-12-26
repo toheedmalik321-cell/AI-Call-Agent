@@ -27,7 +27,7 @@ fetch("/api/profile", {
 
     if (data.success) {
         document.getElementById("welcome").innerHTML = `
-Welcome Back 👋
+Welcome Back
 <span class="text-teal-300">${escapeHtml(data.data.name)}</span>
 `;
     }
@@ -250,8 +250,8 @@ if (window.Chart) {
         if (legend) {
 
             legend.innerText = statusData.length
-                ? statusData.map(s => `${s.status} (${s.count})`).join("  •  ")
-                : "No call data yet — make your first call!";
+                ? statusData.map(s => `${s.status} (${s.count})`).join("  |  ")
+                : "No call data yet - make your first call!";
 
         }
 
@@ -432,7 +432,7 @@ if (data.data.recentAgents.length === 0) {
         </div>
 
         <span class="text-lg">
-            ${agent.isActive ? "🟢" : "⚪"}
+            ${agent.isActive ? "Active" : "Inactive"}
         </span>
 
     </div>
@@ -534,9 +534,9 @@ async function loadCallAgents() {
                 /\.am_/.test(savedVoice) ||
                 maleUltraIds.some((id) => savedVoice.includes(id));
             const voice = isMale
-                ? "Male · Modern Ultra"
-                : "Female · Modern Ultra";
-            option.textContent = `${agent.companyName || "AI Agent"} · ${role} · ${voice}`;
+                ? "Male - Modern Ultra"
+                : "Female - Modern Ultra";
+            option.textContent = `${agent.companyName || "AI Agent"} - ${role} - ${voice}`;
             select.appendChild(option);
 
         });
@@ -600,7 +600,7 @@ function statusMessage(call) {
         case "completed":
             return "Call completed" + number + " (" + (call.duration || 0) + " sec).";
         case "connected":
-            return "Connected" + number + " — AI agent is speaking.";
+            return "Connected" + number + " - AI agent is speaking.";
         case "ringing":
             return "Ringing customer" + number + "...";
         default:
