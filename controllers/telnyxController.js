@@ -290,7 +290,14 @@ const startCall = async (req, res) => {
         });
 
     } catch (err) {
-        console.error("Telnyx start-call error:", err.message);
+        console.error("Telnyx start-call error:", {
+            message: err.message || "Unknown error",
+            httpStatus: err.status || null,
+            telnyxErrorCode: err.code || null,
+            to,
+            from: process.env.TELNYX_PHONE_NUMBER || "",
+            connectionId: process.env.TELNYX_CONNECTION_ID || ""
+        });
         const reason = "Telnyx could not place the call: " + (err.message || "Unknown error");
         try {
             await Call.create({
@@ -316,7 +323,12 @@ const startCall = async (req, res) => {
             action: "CALL_START_ERROR",
             level: "error",
             message: "Telnyx could not place the outbound call: " + reason,
-            details: { to, error: err.message || "Unknown error" },
+            details: {
+                to,
+                error: err.message || "Unknown error",
+                httpStatus: err.status || null,
+                telnyxErrorCode: err.code || null
+            },
             ip: audit.getClientIp(req)
         });
         return res.status(500).json({ success: false, message: reason });
