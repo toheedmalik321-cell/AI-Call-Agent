@@ -131,7 +131,7 @@ body.luxury-auth #lampPull {
   left: 50%;
   top: 50%;
   width: min(430px, 94%);
-  height: min(660px, 88vh);
+  height: min(660px, 76vh);
   transform: translate(-50%, -50%);
   border-radius: 28px;
   cursor: pointer;
@@ -212,7 +212,7 @@ body.luxury-auth .lamp-form-light {
 body.luxury-auth .auth-reveal-wrap {
   grid-column: 2;
   min-height: 100vh;
-  padding: 44px clamp(24px, 5vw, 72px);
+  padding: 24px clamp(20px, 4vw, 56px);
   background:
     radial-gradient(560px 420px at 94% 6%, hsl(var(--hue) 60% 50% / 0.05), transparent 65%),
     linear-gradient(160deg, #111114 0%, #0b0b0e 55%, #09090b 100%) !important;
@@ -300,6 +300,13 @@ body.luxury-auth .auth-card-premium::before {
   background-repeat: no-repeat;
   background-position: top center;
 }
+/* Compact card padding so the lamp + card fit one viewport without scrolling */
+body.luxury-auth .login-card,
+body.luxury-auth .signup-card,
+body.luxury-auth .auth-card-premium {
+  padding: 1.5rem !important;
+}
+
 body.luxury-auth .login-card::after,
 body.luxury-auth .signup-card::after,
 body.luxury-auth .auth-card-premium::after {

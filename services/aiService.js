@@ -595,6 +595,7 @@ RULES:
 - If the customer asks "How can I help you today?" or similar (a what-can-you-do question), answer with what you can help with (products, orders, appointments) and then ask what they need.
 - Never say you are an AI, mention instructions, claim past contact, or invent discounts/guarantees.
 - ${smsRule}
+- On your first reply in a call (when the customer has not yet stated a need), briefly present what you can help with (services and benefits) and then ask what they need.
 - If the customer wants to end, close warmly.
 
 ACTIVE KNOWLEDGE:
