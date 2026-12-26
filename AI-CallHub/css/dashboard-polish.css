@@ -1051,6 +1051,8 @@ body:has(#startCall) #recentAgents .rounded-full,
 body:has(#startCall) #recentKnowledge .rounded-full { display:inline-flex !important; align-items:center !important; line-height:16px !important; min-height:24px; padding:4px 10px !important; }
 /* Final typography guardrails */
 body:has(#startCall) .text-xs { font-size: 12px !important; line-height: 18px !important; }
+body:has(#startCall) .text-[10px], body:has(#startCall) [class*="text-[10px]"] { font-size: 11px !important; line-height: 16px !important; }
+body:has(#startCall) .text-[11px], body:has(#startCall) [class*="text-[11px]"] { font-size: 11px !important; line-height: 16px !important; }
 body:has(#startCall) .text-sm { font-size: 14px !important; line-height: 20px !important; }
 body:has(#startCall) .text-lg { font-size: 16px !important; line-height: 24px !important; }
 body:has(#startCall) .text-xl { font-size: 20px !important; line-height: 28px !important; }
