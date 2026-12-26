@@ -159,7 +159,7 @@ POST /telnyx/start-call  → Telnyx places a call to your phone
 Telnyx POSTs signed events to /telnyx/incoming
         │
         ▼
-call.answered → media stream opens (no greeting; customer speaks first)
+call.answered → outbound: AI speaks company/services intro → media stream opens / inbound: media stream opens, customer speaks first
         │
         ▼
 Your speech → Gemini transcription → AI reply spoken back
