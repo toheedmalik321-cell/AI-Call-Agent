@@ -1,602 +1,1082 @@
-﻿/*
- * AI CallHub — Dashboard "Liquid Chrome / Shine" Layer (v7)
- * Scoped to dashboard only (body:has(#startCall)).
- * Visual-only: no IDs, routes, markup hooks or JS behavior changed.
+/*
+ * AI CallHub — Dashboard "Obsidian Instrument, Liquid Light" (v8)
+ * Scoped to body:has(#startCall). Visual-only: no IDs, copy, routes or JS hooks changed.
+ * Supersedes inline <style>, app-premium.css?v=2 and prior dashboard-polish layers.
  */
 
-:root {
-  --shine-ice: #e0f2fe;
-  --shine-cyan: #38bdf8;
-  --shine-blue: #6366f1;
-  --shine-violet: #a855f7;
-  --shine-pink: #ec4899;
-  --shine-ink: #050712;
-}
-
-/* ==================== DEEP MIDNIGHT + ELECTRIC AURORA ==================== */
 body:has(#startCall) {
+  /* Palette — one coherent electric blue / indigo / violet spectrum */
+  --ink-0: #05070f;
+  --ink-1: #090d1b;
+  --text-primary: #f4f8ff;
+  --text-secondary: #9fb0ce;
+  --text-muted: #8496b8;
+  --accent-blue: #4f8cff;
+  --accent-indigo: #6366f1;
+  --accent-violet: #8b5cf6;
+  --accent-ice: #7dd3fc;
+  --mint: #34d399;
+  --amber: #fbbf24;
+  --rose: #fb7185;
+  --platinum: #f0f7ff;
+
+  --hairline: rgba(255, 255, 255, 0.075);
+  --hairline-strong: rgba(255, 255, 255, 0.13);
+  --specular: linear-gradient(90deg,
+    transparent 0%, rgba(255, 255, 255, 0.75) 38%,
+    rgba(147, 197, 253, 0.4) 64%, transparent 100%);
+
+  --surface-console:
+    radial-gradient(440px 200px at 88% 118%, rgba(79, 140, 255, 0.22), transparent 68%),
+    radial-gradient(520px 200px at 4% -18%, rgba(139, 92, 246, 0.14), transparent 68%),
+    linear-gradient(155deg, rgba(19, 26, 48, 0.66), rgba(9, 13, 27, 0.52) 62%, rgba(13, 18, 34, 0.44));
+  --surface-panel:
+    linear-gradient(180deg, rgba(19, 26, 46, 0.52), rgba(9, 13, 27, 0.32));
+  --surface-inset:
+    linear-gradient(180deg, rgba(5, 8, 18, 0.72), rgba(13, 18, 34, 0.48));
+
+  --shadow-ambient: 0 24px 60px -28px rgba(0, 0, 0, 0.72);
+  --radius-chip: 12px;
+  --radius-panel: 16px;
+  --radius-console: 20px;
+
   background:
-    radial-gradient(1200px 680px at 8% -10%, rgba(99,102,241,0.30), transparent 55%),
-    radial-gradient(1000px 620px at 92% 4%, rgba(56,189,248,0.22), transparent 55%),
-    radial-gradient(900px 700px at 78% 92%, rgba(168,85,247,0.18), transparent 60%),
-    radial-gradient(700px 480px at 22% 78%, rgba(236,72,153,0.08), transparent 60%),
-    linear-gradient(155deg, #050712 0%, #080b1c 42%, #050712 100%) !important;
-  color: #f1f5ff;
+    radial-gradient(1000px 620px at 12% -8%, rgba(79, 140, 255, 0.16), transparent 58%),
+    radial-gradient(900px 640px at 92% 96%, rgba(139, 92, 246, 0.14), transparent 60%),
+    linear-gradient(155deg, var(--ink-0) 0%, var(--ink-1) 52%, var(--ink-0) 100%) !important;
+  color: var(--text-primary);
   overflow-x: hidden;
+  font-family: "Inter", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* flowing light ribbons behind the glass */
+/* Background: two quiet light sources behind content, never loud */
 body:has(#startCall)::before {
-  content: "";
-  position: fixed;
-  inset: -20%;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    conic-gradient(from 210deg at 25% 25%,
-      transparent 0deg, rgba(56,189,248,0.10) 55deg, transparent 110deg,
-      rgba(168,85,247,0.11) 175deg, transparent 230deg,
-      rgba(99,102,241,0.10) 290deg, transparent 340deg),
-    conic-gradient(from 30deg at 80% 70%,
-      transparent 0deg, rgba(99,102,241,0.09) 70deg, transparent 140deg,
-      rgba(56,189,248,0.09) 210deg, transparent 290deg);
-  filter: blur(70px);
-  animation: dashAurora 32s linear infinite;
-}
-@keyframes dashAurora {
-  from { transform: rotate(0deg) scale(1.05); }
-  50%  { transform: rotate(180deg) scale(1.12); }
-  to   { transform: rotate(360deg) scale(1.05); }
-}
-
-/* fine diamond sheen over the whole page */
-body:has(#startCall)::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background:
-    linear-gradient(125deg, rgba(255,255,255,0.045) 0%, transparent 26%, transparent 74%, rgba(186,230,253,0.03) 100%),
-    repeating-linear-gradient(135deg, rgba(255,255,255,0.008) 0 1px, transparent 1px 32px);
+    radial-gradient(ellipse 55% 42% at 14% 4%, rgba(79, 140, 255, 0.10), transparent 62%),
+    radial-gradient(ellipse 50% 38% at 90% 92%, rgba(139, 92, 246, 0.09), transparent 62%),
+    radial-gradient(ellipse 95% 75% at 50% 0%, transparent 45%, rgba(3, 5, 12, 0.82) 100%) !important;
+}
+body:has(#startCall)::after { content: none !important; }
+
+body:has(#startCall) > .app-aurora .app-aurora__blob--1 {
+  width: 480px; height: 480px;
+  top: -14%; left: -8%;
+  background: radial-gradient(circle, rgba(79, 140, 255, 0.16), transparent 70%) !important;
+  animation-duration: 34s !important;
+  opacity: 0.55 !important;
+}
+body:has(#startCall) > .app-aurora .app-aurora__blob--2 {
+  width: 420px; height: 420px;
+  bottom: -12%; right: -6%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.14), transparent 70%) !important;
+  animation-duration: 42s !important;
+  opacity: 0.5 !important;
+}
+/* Retire the duplicate teal/emerald decorative layer */
+body:has(#startCall) > div.fixed.inset-0.-z-10 { display: none !important; }
+/* One focused scroll beam; no cursor aura competing with the console light */
+body:has(#startCall) > .app-cursor-glow { display: none !important; }
+body:has(#startCall) > .app-scroll-progress {
+  height: 2px !important;
+  background: linear-gradient(90deg, var(--accent-blue), var(--accent-violet)) !important;
+  box-shadow: 0 0 12px rgba(79, 140, 255, 0.55) !important;
 }
 
+/* ==================== LEGACY RESET (supersede app-premium sweeps & teal glows) ==================== */
 body:has(#startCall) .flex.min-h-screen,
 body:has(#startCall) main { position: relative; z-index: 2; }
+body:has(#startCall) main { min-width: 0; }
 
-/* ==================== SIDEBAR (real .app-sidebar classes) ==================== */
+/* Kill every inherited infinite reflection / top-glow pseudo on dashboard cards */
+body:has(#startCall) .glass::before,
+body:has(#startCall) .glass::after,
+body:has(#startCall) .quick-card::before,
+body:has(#startCall) .quick-card::after,
+body:has(#startCall) .stat-card::before,
+body:has(#startCall) .stat-card::after,
+body:has(#startCall) .section-card::before,
+body:has(#startCall) .section-card::after,
+body:has(#startCall) main > div:first-of-type::before,
+body:has(#startCall) main > div:first-of-type::after {
+  content: none !important;
+  animation: none !important;
+}
+
+/* app-ready entrance rules must never hide dashboard cards */
+body:has(#startCall):not(.app-ready) .stat-card,
+body:has(#startCall):not(.app-ready) .agent-card,
+body:has(#startCall):not(.app-ready) .section-card,
+body:has(#startCall):not(.app-ready) .quick-card,
+body:has(#startCall):not(.app-ready) .glass-card,
+body:has(#startCall).app-ready .stat-card,
+body:has(#startCall).app-ready .section-card,
+body:has(#startCall).app-ready .quick-card {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+body:has(#startCall) h1,
+body:has(#startCall) h2,
+body:has(#startCall) h3,
+body:has(#startCall) h4,
+body:has(#startCall) [data-count] {
+  text-shadow: none !important;
+}
+body:has(#startCall) .text-teal-300 { color: var(--accent-ice) !important; }
+body:has(#startCall) ::selection { background: rgba(79, 140, 255, 0.38); color: #fff; }
+
+/* Shared surface primitives — light-formed, not boxed */
+body:has(#startCall) main > div:first-of-type,
+body:has(#startCall) .quick-card,
+body:has(#startCall) .section-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: var(--shadow-ambient), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+}
+
+/* Specular top edge on major surfaces only */
+body:has(#startCall) main > div:first-of-type::before,
+body:has(#startCall) .quick-card::before,
+body:has(#startCall) .section-card::before {
+  content: "" !important;
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 1px;
+  background: var(--specular);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* A single quick sweep on hovered panels only — no infinite per-card shimmer */
+body:has(#startCall) .quick-card::after,
+body:has(#startCall) .section-card::after {
+  content: "" !important;
+  position: absolute;
+  top: -20%; bottom: -20%; left: 0;
+  width: 34%;
+  background: linear-gradient(100deg,
+    transparent 0%, rgba(240, 247, 255, 0.055) 48%,
+    rgba(125, 211, 252, 0.035) 58%, transparent 100%);
+  transform: translateX(-160%) skewX(-16deg);
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 2;
+}
+body:has(#startCall) .quick-card:hover::after,
+body:has(#startCall) .section-card:hover::after {
+  transform: translateX(420%) skewX(-16deg);
+}
+
+/* ==================== SIDEBAR — QUIET FROSTED RAIL ==================== */
 body:has(#startCall) .app-sidebar {
   width: 17rem;
   min-height: 100vh;
-  padding: 1.65rem 1.05rem;
-  background: linear-gradient(180deg, rgba(12,16,38,0.62), rgba(5,7,18,0.58)) !important;
-  backdrop-filter: blur(34px) saturate(150%);
-  -webkit-backdrop-filter: blur(34px) saturate(150%);
-  border-right: 1px solid rgba(255,255,255,0.06) !important;
-  box-shadow: 22px 0 60px rgba(0,0,0,0.34), inset -1px 0 0 rgba(255,255,255,0.04) !important;
+  padding: 1.6rem 1rem;
+  background: linear-gradient(180deg, rgba(9, 13, 27, 0.78), rgba(5, 7, 15, 0.74)) !important;
+  backdrop-filter: blur(30px) saturate(135%);
+  -webkit-backdrop-filter: blur(30px) saturate(135%);
+  border-right: 1px solid var(--hairline) !important;
+  box-shadow: 20px 0 60px -30px rgba(0, 0, 0, 0.7), inset -1px 0 0 rgba(255, 255, 255, 0.03) !important;
 }
 body:has(#startCall) .app-sidebar > a[href="/dashboard"] {
   display: inline-block;
-  margin-bottom: 2.2rem;
-  padding: 0.35rem 0.55rem;
-  font-size: 1.5rem;
+  margin-bottom: 2rem;
+  padding: 0.3rem 0.6rem;
+  font-size: 1.42rem;
   font-weight: 800;
   letter-spacing: -0.045em;
-  background: linear-gradient(100deg, #ffffff 0%, #bae6fd 30%, #67e8f9 55%, #c4b5fd 100%);
+  background: linear-gradient(100deg, #ffffff 0%, #e0f2fe 34%, #9fb8ff 68%, #c4b5fd 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent !important;
-  filter: drop-shadow(0 0 18px rgba(125,211,252,0.35));
+  filter: none !important;
 }
 body:has(#startCall) .app-sidebar > a[href="/dashboard"] span {
-  color: #7dd3fc !important;
-  -webkit-text-fill-color: #7dd3fc;
+  color: var(--accent-ice) !important;
+  -webkit-text-fill-color: var(--accent-ice);
 }
-body:has(#startCall) .app-sidebar nav { gap: 0.35rem; }
+body:has(#startCall) .app-sidebar nav { gap: 0.3rem; }
 
 body:has(#startCall) .app-sidebar-link {
-  min-height: 3rem;
-  padding: 0.78rem 0.95rem;
-  border-radius: 0.95rem;
-  font-size: 0.9rem;
-  color: #93a4c3;
-  border: 1px solid transparent !important;
+  min-height: 2.9rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: var(--radius-chip);
+  font-size: 0.89rem;
+  color: var(--text-secondary);
   background: transparent;
-  position: relative;
-  transition: all .25s ease;
+  border: 1px solid transparent !important;
+  transition: background 0.22s ease, color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
 }
 body:has(#startCall) .app-sidebar-link:hover {
-  background: linear-gradient(100deg, rgba(255,255,255,0.075), rgba(125,211,252,0.04)) !important;
-  border-color: rgba(255,255,255,0.06) !important;
-  color: #f0f9ff !important;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.065), rgba(79, 140, 255, 0.05)) !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+  color: var(--text-primary) !important;
   transform: translateX(4px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 body:has(#startCall) .app-sidebar-link--active {
-  background: linear-gradient(115deg, rgba(99,102,241,0.28), rgba(56,189,248,0.14) 55%, rgba(168,85,247,0.10)) !important;
-  border: 1px solid rgba(186,230,253,0.22) !important;
-  color: #f0f9ff !important;
+  background: linear-gradient(110deg, rgba(79, 140, 255, 0.26), rgba(99, 102, 241, 0.16) 60%, rgba(139, 92, 246, 0.10)) !important;
+  border: 1px solid rgba(147, 197, 253, 0.22) !important;
+  color: var(--text-primary) !important;
   box-shadow:
-    0 12px 30px -10px rgba(99,102,241,0.45),
-    0 0 22px rgba(56,189,248,0.14),
-    inset 0 1px 0 rgba(255,255,255,0.28) !important;
+    0 12px 28px -12px rgba(79, 140, 255, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
 }
 body:has(#startCall) .app-sidebar-link--active .nav-icon {
-  color: #7dd3fc;
-  filter: drop-shadow(0 0 8px rgba(125,211,252,0.75));
+  color: var(--accent-ice);
+  filter: drop-shadow(0 0 7px rgba(125, 211, 252, 0.55));
 }
 body:has(#startCall) .app-sidebar-dot {
-  background: #7dd3fc !important;
-  box-shadow: 0 0 10px rgba(125,211,252,0.95), 0 0 20px rgba(99,102,241,0.6) !important;
+  background: var(--accent-ice) !important;
+  box-shadow: 0 0 9px rgba(125, 211, 252, 0.9) !important;
+  animation: none !important;
 }
 body:has(#startCall) .app-sidebar-logout {
   margin-top: 1.75rem;
-  border-radius: 0.95rem;
-  border: 1px solid rgba(244,114,182,0.16) !important;
-  background: linear-gradient(120deg, rgba(244,114,182,0.08), rgba(99,102,241,0.06)) !important;
-  color: #fbcfe8 !important;
-  backdrop-filter: blur(12px);
-  transition: all .25s ease;
+  border-radius: var(--radius-chip);
+  border: 1px solid rgba(251, 113, 133, 0.18) !important;
+  background: rgba(251, 113, 133, 0.07) !important;
+  color: #fda4af !important;
+  transition: background 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
 }
 body:has(#startCall) .app-sidebar-logout:hover {
-  background: linear-gradient(120deg, rgba(244,114,182,0.18), rgba(168,85,247,0.12)) !important;
-  border-color: rgba(244,114,182,0.34) !important;
-  box-shadow: 0 10px 26px -10px rgba(244,114,182,0.35);
-  transform: translateY(-1px);
+  background: rgba(251, 113, 133, 0.14) !important;
+  border-color: rgba(251, 113, 133, 0.34) !important;
+  color: #ffe4e6 !important;
+  box-shadow: 0 10px 24px -12px rgba(251, 113, 133, 0.38);
 }
 
-/* ==================== MAIN / HERO ==================== */
+/* ==================== CALL CONSOLE (THE SINGLE FOCAL HERO) ==================== */
 body:has(#startCall) main {
   width: 100%;
   max-width: 1620px;
   margin: 0 auto;
   padding: 2rem clamp(1.1rem, 2.8vw, 3rem) 3rem;
 }
-
 body:has(#startCall) main > div:first-of-type {
-  position: relative;
-  padding: 1.5rem 1.6rem 1.4rem;
-  margin-bottom: 1.55rem !important;
-  border-radius: 1.6rem;
-  background:
-    radial-gradient(560px 220px at 88% -20%, rgba(125,211,252,0.22), transparent 65%),
-    linear-gradient(130deg, rgba(255,255,255,0.10), rgba(255,255,255,0.025) 45%, rgba(168,85,247,0.06));
-  border: 1px solid rgba(255,255,255,0.09) !important;
+  padding: 1.6rem 1.75rem 1.5rem;
+  margin-bottom: 1.5rem !important;
+  border-radius: var(--radius-console) !important;
+  background: var(--surface-console) !important;
+  background-color: rgba(9, 13, 27, 0.48) !important;
   box-shadow:
-    0 24px 64px -22px rgba(0,0,0,0.65),
-    0 0 55px -20px rgba(99,102,241,0.35),
-    inset 0 1px 0 rgba(255,255,255,0.32),
-    inset 0 -1px 0 rgba(125,211,252,0.08);
-  backdrop-filter: blur(28px) saturate(150%);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
-  overflow: hidden;
-  isolation: isolate;
+    var(--shadow-ambient),
+    0 0 70px -30px rgba(79, 140, 255, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
 }
-body:has(#startCall) main > div:first-of-type::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.85), rgba(125,211,252,0.55), rgba(192,132,252,0.45), transparent);
-}
+/* One slow, low-opacity diagonal chrome sheen across the console */
 body:has(#startCall) main > div:first-of-type::after {
-  content: "";
+  content: "" !important;
   position: absolute;
-  top: -90px; right: -40px;
-  width: 300px; height: 300px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(186,230,253,0.22), rgba(99,102,241,0.08) 45%, transparent 70%);
-  filter: blur(8px);
+  top: -40%; bottom: -40%; left: -45%;
+  width: 36%;
+  background: linear-gradient(100deg,
+    transparent 0%, rgba(240, 247, 255, 0.05) 45%,
+    rgba(125, 211, 252, 0.045) 54%, transparent 100%);
+  transform: skewX(-16deg);
+  animation: dashConsoleSheen 11s ease-in-out infinite !important;
   pointer-events: none;
+  z-index: 2;
 }
-body:has(#startCall) main > div:first-of-type > * { position: relative; z-index: 1; }
+@keyframes dashConsoleSheen {
+  0%, 58% { transform: translateX(0) skewX(-16deg); }
+  92%, 100% { transform: translateX(520%) skewX(-16deg); }
+}
+body:has(#startCall) main > div:first-of-type > * {
+  position: relative;
+  z-index: 3;
+}
 
 body:has(#startCall) #welcome {
-  font-size: clamp(1.95rem, 3.4vw, 3rem) !important;
+  font-size: clamp(2.125rem, 3.2vw, 2.75rem) !important;
   line-height: 1.08;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.045em;
   font-weight: 800 !important;
-  background: linear-gradient(100deg, #ffffff 0%, #e0f2fe 32%, #7dd3fc 58%, #c4b5fd 100%);
+  background: linear-gradient(100deg, #ffffff 0%, #e0f2fe 36%, #a5c8ff 68%, #c4b5fd 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent !important;
-  filter: drop-shadow(0 0 22px rgba(125,211,252,0.28));
+  -webkit-text-fill-color: transparent;
 }
 body:has(#startCall) #welcome span {
-  background: linear-gradient(95deg, #7dd3fc, #a5b4fc 55%, #f0abfc);
+  background: linear-gradient(95deg, #7dd3fc, #a5b4fc 58%, #d8b4fe);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent !important;
   -webkit-text-fill-color: transparent;
 }
 body:has(#startCall) main > div:first-of-type p.text-slate-400 {
-  color: #a8b9d6 !important;
-  font-size: 0.94rem;
-  margin-top: 0.6rem !important;
+  color: var(--text-secondary) !important;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  margin-top: 0.55rem !important;
 }
 body:has(#startCall) .status-dot {
-  background: #4ade80 !important;
-  box-shadow: 0 0 0 4px rgba(74,222,128,0.14), 0 0 16px rgba(74,222,128,0.9) !important;
+  background: var(--mint) !important;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.16), 0 0 12px rgba(52, 211, 153, 0.65) !important;
+  animation: none !important;
 }
 
-/* ==================== INPUTS + SHINY PRIMARY BUTTON ==================== */
+/* Recessed lit glass wells */
 body:has(#startCall) #callAgent,
 body:has(#startCall) #callTo {
-  min-height: 3.15rem;
-  border-radius: 1rem !important;
-  background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(10,14,32,0.55)) !important;
-  border: 1px solid rgba(255,255,255,0.10) !important;
-  color: #f8fafc !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 10px 24px rgba(0,0,0,0.18);
-  transition: all .22s ease;
+  min-height: 3.05rem;
+  padding: 0.7rem 0.95rem !important;
+  border-radius: var(--radius-chip) !important;
+  background: var(--surface-inset) !important;
+  border: 1px solid var(--hairline) !important;
+  color: var(--text-primary) !important;
+  font-size: 0.875rem;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.2) !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 body:has(#startCall) #callAgent:hover,
 body:has(#startCall) #callTo:hover {
-  border-color: rgba(186,230,253,0.28) !important;
-  transform: translateY(-1px);
+  border-color: rgba(147, 197, 253, 0.28) !important;
 }
 body:has(#startCall) #callAgent:focus,
 body:has(#startCall) #callTo:focus {
-  border-color: rgba(125,211,252,0.65) !important;
-  box-shadow: 0 0 0 4px rgba(99,102,241,0.16), 0 0 22px rgba(56,189,248,0.16), inset 0 1px 0 rgba(255,255,255,0.2) !important;
-  outline: none;
+  border-color: rgba(125, 211, 252, 0.65) !important;
+  box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  outline: none !important;
 }
-body:has(#startCall) #callTo::placeholder { color: #8899b8; }
+body:has(#startCall) #callAgent:focus-visible,
+body:has(#startCall) #callTo:focus-visible {
+  outline: 2px solid var(--accent-ice) !important;
+  outline-offset: 3px !important;
+}
+body:has(#startCall) #callTo::placeholder { color: #7d90b2; }
+body:has(#startCall) #callAgent option { background: #0d1428; color: var(--text-primary); }
 
+/* Primary CTA — moving light-flow gradient + one slow specular sweep */
 body:has(#startCall) #startCall {
-  min-height: 3.15rem;
-  padding: 0.9rem 1.5rem !important;
-  border-radius: 1rem !important;
-  border: 1px solid rgba(224,242,254,0.45) !important;
-  background: linear-gradient(115deg, #2563eb 0%, #4f46e5 30%, #7c3aed 60%, #0ea5e9 100%) !important;
+  min-height: 3.05rem;
+  padding: 0.7rem 1.4rem !important;
+  border-radius: var(--radius-chip) !important;
+  border: 1px solid rgba(240, 247, 255, 0.32) !important;
+  background: linear-gradient(110deg,
+    var(--accent-blue) 0%, var(--accent-indigo) 42%,
+    var(--accent-violet) 72%, var(--accent-blue) 100%) !important;
   background-size: 220% 100% !important;
   color: #ffffff !important;
-  font-weight: 800 !important;
+  font-weight: 700 !important;
+  font-size: 0.875rem;
   letter-spacing: -0.01em;
+  white-space: nowrap;
   box-shadow:
-    0 16px 36px -10px rgba(79,70,229,0.65),
-    0 0 32px rgba(56,189,248,0.28),
-    inset 0 1px 0 rgba(255,255,255,0.50),
-    inset 0 -2px 0 rgba(0,0,0,0.12) !important;
+    0 14px 32px -12px rgba(79, 140, 255, 0.62),
+    0 0 26px -8px rgba(139, 92, 246, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18) !important;
   position: relative;
   overflow: hidden;
-  animation: dashBtnFlow 7s ease infinite;
-  transition: transform .25s ease, box-shadow .25s ease, filter .25s ease;
+  animation: dashCtaFlow 9s ease-in-out infinite;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
 }
-@keyframes dashBtnFlow {
+@keyframes dashCtaFlow {
   0%, 100% { background-position: 0% 50%; }
-  50%      { background-position: 100% 50%; }
+  50% { background-position: 100% 50%; }
 }
 body:has(#startCall) #startCall::before {
-  content: "";
+  content: "" !important;
   position: absolute;
-  top: -50%; left: -70%;
-  width: 45%; height: 200%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.42), transparent);
-  transform: skewX(-20deg);
-  animation: dashBtnShine 4.2s ease-in-out infinite;
+  top: -60%; left: -60%;
+  width: 38%; height: 220%;
+  background: linear-gradient(90deg, transparent, rgba(240, 247, 255, 0.36), transparent);
+  transform: skewX(-18deg);
+  animation: dashCtaSheen 9s ease-in-out infinite;
   pointer-events: none;
 }
-@keyframes dashBtnShine {
-  0%, 55% { left: -70%; }
-  85%, 100% { left: 140%; }
+@keyframes dashCtaSheen {
+  0%, 62% { left: -60%; }
+  92%, 100% { left: 145%; }
 }
 body:has(#startCall) #startCall:hover {
-  transform: translateY(-3px) scale(1.015) !important;
-  filter: brightness(1.08) saturate(1.08);
+  transform: translateY(-2px) !important;
+  filter: brightness(1.07);
   box-shadow:
-    0 22px 46px -10px rgba(79,70,229,0.75),
-    0 0 44px rgba(56,189,248,0.38),
-    inset 0 1px 0 rgba(255,255,255,0.65) !important;
+    0 20px 40px -12px rgba(79, 140, 255, 0.72),
+    0 0 36px -6px rgba(139, 92, 246, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
 }
-body:has(#startCall) #startCall:active { transform: translateY(0) scale(0.99) !important; }
+body:has(#startCall) #startCall:active { transform: translateY(0) scale(0.985) !important; }
+body:has(#startCall) #startCall:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  animation: none;
+  filter: saturate(0.7);
+  transform: none !important;
+}
+body:has(#startCall) #startCall:disabled::before { display: none; }
 
-/* ==================== NO "DABBA": BORDERLESS LUMINOUS GLASS ==================== */
-body:has(#startCall) .glass,
-body:has(#startCall) .quick-card,
-body:has(#startCall) .stat-card,
-body:has(#startCall) .section-card {
+/* ==================== RECENT NUMBERS — SLIM QUIET TOKENS ==================== */
+body:has(#startCall) #recentNumbersBar {
+  gap: 0.55rem;
+  margin-bottom: 1.35rem !important;
+}
+body:has(#startCall) #recentNumbersBar > span {
+  color: var(--text-muted) !important;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+body:has(#startCall) #recentNumbersList { gap: 0.5rem; }
+body:has(#startCall) #recentNumbersList button[data-action="pick-recent-number"] {
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-chip);
+  border: 1px solid var(--hairline) !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+body:has(#startCall) #recentNumbersList button[data-action="pick-recent-number"]:hover {
+  background: rgba(79, 140, 255, 0.12) !important;
+  border-color: rgba(147, 197, 253, 0.3) !important;
+  color: var(--text-primary) !important;
+}
+body:has(#startCall) #recentNumbersList button[data-action="pick-recent-number"].ring-2 {
+  border-color: rgba(125, 211, 252, 0.45) !important;
+  box-shadow: 0 0 0 2px rgba(125, 211, 252, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  color: var(--text-primary) !important;
+}
+body:has(#startCall) #recentNumbersList button[data-action="pick-recent-number"] .text-teal-300 {
+  color: var(--accent-ice) !important;
+}
+body:has(#startCall) #recentNumbersList button[data-action="pick-recent-number"] [class*="bg-teal-500/20"] {
+  background: rgba(79, 140, 255, 0.2) !important;
+  color: #dbeafe !important;
+}
+body:has(#startCall) #recentNumbersList button[data-action="clear-phone"] {
+  color: var(--text-muted) !important;
+  text-decoration-color: rgba(125, 211, 252, 0.35);
+  transition: color 0.2s ease;
+}
+body:has(#startCall) #recentNumbersList button[data-action="clear-phone"]:hover {
+  color: var(--accent-ice) !important;
+}
+body:has(#startCall) #recentNumbersList > span.text-slate-500 {
+  color: var(--text-muted) !important;
+  font-size: 0.75rem;
+}
+
+/* ==================== STATUS & QUOTA — HORIZONTAL LIGHT BANDS ==================== */
+body:has(#startCall) #callStatusPanel,
+body:has(#startCall) #usagePanel {
+  border-radius: var(--radius-panel) !important;
+  padding: 1.25rem 1.4rem !important;
+  background: var(--surface-panel) !important;
+  background-color: rgba(9, 13, 27, 0.38) !important;
+  margin-bottom: 1.5rem !important;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+body:has(#startCall) #callStatusPanel:hover,
+body:has(#startCall) #usagePanel:hover {
+  border-color: rgba(147, 197, 253, 0.18) !important;
+}
+body:has(#startCall) #callStatusPanel > div.absolute.inset-x-0.top-0 {
+  background: var(--specular) !important;
+  opacity: 0.8;
+}
+body:has(#startCall) #callStatusPanel h2,
+body:has(#startCall) #usagePanel h2 {
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+body:has(#startCall) #callStatusText,
+body:has(#startCall) #usageText {
+  color: var(--text-secondary) !important;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+body:has(#startCall) #callStatusBadge {
+  border-radius: var(--radius-chip);
+  padding: 0.3rem 0.75rem;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: var(--hairline-strong) !important;
+  color: var(--text-secondary) !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+/* Semantic status dot + badge mapping (JS swaps Tailwind color classes) */
+body:has(#startCall) #callStatusDot.bg-slate-500 {
+  background: #8496b8 !important;
+  box-shadow: 0 0 0 3px rgba(132, 150, 184, 0.16) !important;
+}
+body:has(#startCall) #callStatusDot.bg-teal-400 {
+  background: var(--accent-ice) !important;
+  box-shadow: 0 0 0 3px rgba(125, 211, 252, 0.18), 0 0 12px rgba(125, 211, 252, 0.7) !important;
+}
+body:has(#startCall) #callStatusDot.bg-amber-400 {
+  background: var(--amber) !important;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.16), 0 0 12px rgba(251, 191, 36, 0.6) !important;
+}
+body:has(#startCall) #callStatusDot.bg-green-400 {
+  background: var(--mint) !important;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.16), 0 0 12px rgba(52, 211, 153, 0.7) !important;
+}
+body:has(#startCall) #callStatusDot.bg-red-400 {
+  background: var(--rose) !important;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.16), 0 0 12px rgba(251, 113, 133, 0.65) !important;
+}
+body:has(#startCall) #callStatusBadge.text-teal-300 {
+  color: var(--accent-ice) !important;
+  background: rgba(125, 211, 252, 0.1) !important;
+  border-color: rgba(125, 211, 252, 0.24) !important;
+}
+body:has(#startCall) #callStatusBadge.text-amber-300 {
+  color: #fcd34d !important;
+  background: rgba(251, 191, 36, 0.1) !important;
+  border-color: rgba(251, 191, 36, 0.24) !important;
+}
+body:has(#startCall) #callStatusBadge.text-green-300 {
+  color: #6ee7b7 !important;
+  background: rgba(52, 211, 153, 0.1) !important;
+  border-color: rgba(52, 211, 153, 0.24) !important;
+}
+body:has(#startCall) #callStatusBadge.text-red-300 {
+  color: #fda4af !important;
+  background: rgba(251, 113, 133, 0.1) !important;
+  border-color: rgba(251, 113, 133, 0.24) !important;
+}
+body:has(#startCall) #callStatusReason {
+  border-radius: var(--radius-chip);
+  background: rgba(251, 113, 133, 0.09) !important;
+  border: 1px solid rgba(251, 113, 133, 0.24) !important;
+  color: #fecdd3 !important;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+body:has(#startCall) #callStatusHistory {
+  border-top: 1px solid var(--hairline) !important;
+  color: var(--text-secondary);
+}
+body:has(#startCall) #callStatusHistory > div {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  font-variant-numeric: tabular-nums;
+}
+body:has(#startCall) #callStatusHistory > div:last-child { border-bottom: 0; }
+body:has(#startCall) #callStatusHistory .text-slate-300 { color: var(--text-secondary) !important; }
+body:has(#startCall) #callStatusHistory .text-slate-500 { color: var(--text-muted) !important; }
+body:has(#startCall) #callStatusHistory .text-teal-300 { color: var(--accent-ice) !important; }
+body:has(#startCall) #callStatusHistory .text-amber-300 { color: #fcd34d !important; }
+body:has(#startCall) #callStatusHistory .text-green-300 { color: #6ee7b7 !important; }
+body:has(#startCall) #callStatusHistory .text-red-300 { color: #fda4af !important; }
+
+body:has(#startCall) #usageProgress {
+  height: 0.5rem !important;
+  margin-top: 1rem !important;
+  background: rgba(5, 8, 18, 0.72) !important;
+  border: 1px solid var(--hairline) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+body:has(#startCall) #usageBar {
+  background: linear-gradient(90deg, var(--accent-ice), var(--accent-blue) 40%, var(--accent-indigo) 72%, var(--accent-violet)) !important;
+  box-shadow: 0 0 16px rgba(79, 140, 255, 0.55), 0 0 26px rgba(125, 211, 252, 0.24);
+}
+body:has(#startCall) #usageBar.from-amber-400 {
+  background: linear-gradient(90deg, #fcd34d, #fb923c) !important;
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.45);
+}
+body:has(#startCall) #usageBar.from-rose-500 {
+  background: linear-gradient(90deg, var(--rose), var(--amber)) !important;
+  box-shadow: 0 0 16px rgba(251, 113, 133, 0.45);
+}
+body:has(#startCall) #usageHint {
+  color: var(--text-muted) !important;
+  font-size: 0.75rem;
+  margin-top: 0.55rem !important;
+  line-height: 1.55;
+}
+body:has(#startCall) #usageUpgradeLink {
+  border-radius: var(--radius-chip);
+  border-color: rgba(125, 211, 252, 0.28) !important;
+  background: rgba(79, 140, 255, 0.13) !important;
+  color: var(--accent-ice) !important;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+body:has(#startCall) #usageUpgradeLink:hover {
+  background: rgba(79, 140, 255, 0.22) !important;
+  border-color: rgba(125, 211, 252, 0.45) !important;
+  color: #e0f2fe !important;
+  box-shadow: 0 8px 20px -10px rgba(79, 140, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+/* ==================== QUICK ACTIONS — LIGHT-FORMED TILES ==================== */
+body:has(#startCall) main > div.grid:has(.quick-card) {
+  gap: 1rem !important;
+  margin-bottom: 1.5rem !important;
+}
+body:has(#startCall) .quick-card {
+  min-height: 9.5rem;
+  padding: 1.3rem !important;
+  border-radius: var(--radius-panel) !important;
+  background: var(--surface-panel) !important;
+  background-color: rgba(9, 13, 27, 0.36) !important;
+  display: block;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+}
+body:has(#startCall) .quick-card:hover {
+  transform: translateY(-4px) !important;
+  border-color: rgba(147, 197, 253, 0.2) !important;
+  box-shadow: var(--shadow-ambient), 0 0 30px -14px rgba(79, 140, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+}
+body:has(#startCall) .quick-card > div:first-child {
+  width: 2.8rem; height: 2.8rem;
+  margin-bottom: 0.95rem;
+  border-radius: var(--radius-chip);
+  border: 1px solid rgba(240, 247, 255, 0.18);
+  background: linear-gradient(145deg, rgba(240, 247, 255, 0.18), rgba(79, 140, 255, 0.13) 55%, rgba(139, 92, 246, 0.09));
+  box-shadow: 0 10px 24px -12px rgba(79, 140, 255, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  font-size: 1.25rem;
+  transition: transform 0.28s ease, box-shadow 0.28s ease;
+}
+body:has(#startCall) .quick-card:hover > div:first-child {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -10px rgba(79, 140, 255, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.44);
+}
+body:has(#startCall) .quick-card h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+body:has(#startCall) .quick-card p {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  margin-top: 0.25rem;
+}
+
+/* ==================== METRIC RIBBON — ONE CONTINUOUS INSTRUMENT BAND ==================== */
+body:has(#startCall) main > div.grid:has(.stat-card) {
   position: relative;
-  background:
-    radial-gradient(320px 150px at 10% 0%, rgba(255,255,255,0.10), transparent 70%),
-    linear-gradient(155deg, rgba(255,255,255,0.085) 0%, rgba(255,255,255,0.022) 42%, rgba(99,102,241,0.035) 100%) !important;
-  background-color: rgba(9,12,28,0.34) !important;
-  border: 1px solid rgba(255,255,255,0.055) !important;
-  box-shadow:
-    0 24px 55px -24px rgba(0,0,0,0.62),
-    0 4px 20px -8px rgba(99,102,241,0.14),
-    inset 0 1px 0 rgba(255,255,255,0.24),
-    inset 0 0 0 1px rgba(255,255,255,0.015) !important;
-  backdrop-filter: blur(28px) saturate(155%);
-  -webkit-backdrop-filter: blur(28px) saturate(155%);
+  gap: 0 !important;
+  padding: 0.4rem 0;
+  margin-bottom: 1.5rem !important;
+  border-radius: var(--radius-panel) !important;
+  border: 1px solid var(--hairline) !important;
+  background: linear-gradient(180deg, rgba(15, 21, 40, 0.58), rgba(9, 13, 27, 0.4)) !important;
+  background-color: rgba(9, 13, 27, 0.42) !important;
+  box-shadow: var(--shadow-ambient), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
   overflow: hidden;
-  isolation: isolate;
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
 }
-
-/* specular top hairline */
-body:has(#startCall) .glass::before,
-body:has(#startCall) .quick-card::before,
-body:has(#startCall) .stat-card::before,
-body:has(#startCall) .section-card::before {
-  content: "";
+body:has(#startCall) main > div.grid:has(.stat-card)::before {
+  content: "" !important;
   position: absolute;
-  top: 0; left: 8%; right: 8%; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.75) 35%, rgba(125,211,252,0.45) 65%, transparent);
-  pointer-events: none;
-  z-index: 3;
-}
-
-/* the actual SHINING: animated diagonal chrome sweep */
-body:has(#startCall) .glass::after,
-body:has(#startCall) .quick-card::after,
-body:has(#startCall) .stat-card::after,
-body:has(#startCall) .section-card::after {
-  content: "";
-  position: absolute;
-  top: -30%; bottom: -30%; left: -60%;
-  width: 38%;
-  border-radius: inherit;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(255,255,255,0.025) 30%,
-    rgba(224,242,254,0.16) 50%,
-    rgba(196,181,253,0.07) 62%,
-    transparent 100%);
-  transform: skewX(-18deg);
-  animation: dashCardShine 9s cubic-bezier(.4,0,.2,1) infinite;
+  top: 0; left: 0; right: 0; height: 1px;
+  background: var(--specular);
   pointer-events: none;
   z-index: 2;
 }
-@keyframes dashCardShine {
-  0%, 62% { left: -60%; }
-  92%, 100% { left: 135%; }
+body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card {
+  position: relative;
+  min-height: 5.75rem;
+  padding: 1.05rem 1.35rem !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  overflow: hidden;
+  transition: background 0.22s ease;
 }
-body:has(#startCall) .quick-card:nth-child(2)::after,
-body:has(#startCall) .stat-card:nth-child(2n)::after,
-body:has(#startCall) .section-card:nth-child(2n)::after { animation-delay: -3s; }
-body:has(#startCall) .stat-card:nth-child(3n)::after { animation-delay: -6s; }
-
-body:has(#startCall) .glass:hover,
-body:has(#startCall) .quick-card:hover,
-body:has(#startCall) .stat-card:hover,
-body:has(#startCall) .section-card:hover {
-  border-color: rgba(186,230,253,0.24) !important;
-  box-shadow:
-    0 30px 70px -24px rgba(0,0,0,0.72),
-    0 0 36px -10px rgba(99,102,241,0.38),
-    inset 0 1px 0 rgba(255,255,255,0.38) !important;
+/* Hairline dividers formed by the cells themselves, not boxed outlines */
+body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card::before,
+body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card::after {
+  content: "" !important;
+  position: absolute;
+  pointer-events: none;
+  background: var(--hairline);
 }
-body:has(#startCall) .glass:hover::after,
-body:has(#startCall) .quick-card:hover::after,
-body:has(#startCall) .stat-card:hover::after,
-body:has(#startCall) .section-card:hover::after {
-  animation: none;
-  left: 135%;
-  transition: left .75s cubic-bezier(.22,1,.36,1);
+body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card::before {
+  top: 0.45rem; bottom: 0.45rem; right: 0; width: 1px;
 }
-
-/* ==================== QUICK CARDS ==================== */
-body:has(#startCall) .quick-card {
-  min-height: 10rem;
-  padding: 1.4rem !important;
-  border-radius: 1.35rem !important;
-  transition: transform .32s cubic-bezier(.2,.8,.2,1), box-shadow .32s ease, border-color .32s ease;
+body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card::after {
+  left: 0.75rem; right: 0.75rem; bottom: 0; height: 1px;
 }
-body:has(#startCall) .quick-card:hover { transform: translateY(-7px) !important; }
-body:has(#startCall) .quick-card > div:first-child {
-  width: 3.15rem; height: 3.15rem;
-  margin-bottom: 1.05rem;
-  border-radius: 1rem;
-  border: 1px solid rgba(255,255,255,0.22);
-  background: linear-gradient(145deg, rgba(224,242,254,0.22), rgba(99,102,241,0.14) 55%, rgba(168,85,247,0.10));
-  box-shadow:
-    0 12px 26px -10px rgba(99,102,241,0.55),
-    0 0 22px rgba(56,189,248,0.14),
-    inset 0 1px 0 rgba(255,255,255,0.42);
-  font-size: 1.4rem;
-  transition: transform .28s ease, box-shadow .28s ease;
+/* 2-column ribbon on mobile */
+body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:not(:nth-child(2n))::before { display: block; }
+body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:nth-child(2n)::before { display: none; }
+body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:not(:nth-last-child(-n+2))::after { display: block; }
+body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:nth-last-child(-n+2)::after { display: none; }
+/* 4-column ribbon on tablet/desktop; final two cells span two columns each */
+@media (min-width: 768px) {
+  body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:nth-last-child(-n+2) {
+    grid-column: span 2;
+  }
+  body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:not(:nth-child(4n)):not(:last-child)::before { display: block; }
+  body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:nth-child(4n)::before,
+  body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:last-child::before { display: none; }
+  body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:not(:nth-last-child(-n+4))::after { display: block; }
+  body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card:nth-last-child(-n+4)::after { display: none; }
 }
-body:has(#startCall) .quick-card:hover > div:first-child {
-  transform: translateY(-2px) scale(1.06);
-  box-shadow: 0 16px 30px -8px rgba(99,102,241,0.7), 0 0 28px rgba(125,211,252,0.28), inset 0 1px 0 rgba(255,255,255,0.55);
+body:has(#startCall) .stat-card:hover {
+  background: linear-gradient(180deg, rgba(125, 211, 252, 0.07), rgba(79, 140, 255, 0.02)) !important;
+  transform: none !important;
 }
-body:has(#startCall) .quick-card h3 {
-  font-size: 1.04rem; font-weight: 700; color: #f8fafc; letter-spacing: -0.02em;
-}
-body:has(#startCall) .quick-card p { color: #9db0d0; line-height: 1.55; margin-top: 0.3rem; }
-
-/* ==================== STAT CARDS (glowing light tiles, not boxes) ==================== */
-body:has(#startCall) .stat-card {
-  min-height: 7.6rem;
-  padding: 1.25rem 1.3rem !important;
-  border-radius: 1.2rem !important;
-  transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease, border-color .3s ease;
-}
-body:has(#startCall) .stat-card:hover { transform: translateY(-6px) !important; }
 body:has(#startCall) .stat-card p {
-  color: #9fb1d0;
-  font-size: 0.76rem;
+  color: var(--text-muted) !important;
+  font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 body:has(#startCall) .stat-card > div {
-  margin-top: 0.65rem;
-  font-size: 2.25rem !important;
-  line-height: 1;
+  margin-top: 0.55rem;
+  font-size: clamp(1.65rem, 2.2vw, 2rem) !important;
+  line-height: 1.05;
   font-weight: 800 !important;
-  letter-spacing: -0.05em;
-  background: linear-gradient(120deg, #ffffff 0%, #bae6fd 45%, #c4b5fd 100%);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(120deg, #ffffff 0%, #e0f2fe 42%, #c4b5fd 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent !important;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 16px rgba(125,211,252,0.35));
-}
-/* soft light pool at the bottom-right of each stat */
-body:has(#startCall) .stat-card > span:last-child::selection { background: transparent; }
-body:has(#startCall) .stat-card .stat-glow {
-  position: absolute; right: -30px; bottom: -50px;
-  width: 150px; height: 150px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(99,102,241,0.35), rgba(56,189,248,0.12) 45%, transparent 72%);
-  filter: blur(4px); pointer-events: none;
+  text-shadow: none !important;
+  filter: drop-shadow(0 0 12px rgba(125, 211, 252, 0.18));
 }
 
-/* ==================== SECTION CARDS ==================== */
-body:has(#startCall) .section-card {
-  padding: 1.5rem !important;
-  border-radius: 1.35rem !important;
+/* ==================== ANALYTICS TRIPTYCH ==================== */
+body:has(#startCall) main > div.grid:has(#weeklyChart) {
+  gap: 1.25rem !important;
+  margin-bottom: 1.25rem !important;
+}
+body:has(#startCall) main > div.grid:has(#weeklyChart) > .section-card {
+  padding: 1.4rem 1.5rem !important;
+  border-radius: var(--radius-panel) !important;
+  background: var(--surface-panel) !important;
+  background-color: rgba(9, 13, 27, 0.36) !important;
 }
 body:has(#startCall) .section-card h2,
 body:has(#startCall) .section-card h3 {
-  color: #f8fafc;
+  color: var(--text-primary);
+  font-size: 1.0625rem;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
 }
 body:has(#startCall) .section-card .text-slate-500,
-body:has(#startCall) .section-card .text-slate-400 { color: #9aaed0 !important; }
-body:has(#startCall) .section-card a.text-teal-300 {
-  color: #7dd3fc !important;
+body:has(#startCall) .section-card .text-slate-400 {
+  color: var(--text-secondary) !important;
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+body:has(#startCall) main > div.grid:has(#weeklyChart) span.bg-teal-500\/10 {
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  background: rgba(52, 211, 153, 0.09) !important;
+  color: #6ee7b7 !important;
+  font-size: 0.6875rem;
   font-weight: 600;
-  padding: 0.3rem 0.6rem;
-  margin: -0.3rem -0.6rem;
-  border-radius: 0.6rem;
-  transition: all .2s ease;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.65rem;
+}
+body:has(#startCall) main > div.grid:has(#weeklyChart) span.bg-teal-500\/10::before {
+  content: "";
+  display: inline-block;
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+  margin: 0 0.45rem 0.1rem 0;
+}
+body:has(#startCall) #statusLegend {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-chip);
+  color: var(--text-secondary) !important;
+  font-size: 0.75rem;
+  padding: 0.3rem 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+body:has(#startCall) .h-52,
+body:has(#startCall) .max-w-\[10rem\] { filter: none !important; }
+/* Harmonize JS-drawn teal chart colors with the blue/indigo/violet spectrum (CSS-only) */
+body:has(#startCall) #weeklyChart {
+  filter: hue-rotate(44deg) saturate(1.05) drop-shadow(0 0 9px rgba(79, 140, 255, 0.2)) !important;
+}
+body:has(#startCall) #statusChart {
+  filter: saturate(0.88) brightness(1.02) !important;
+}
+body:has(#startCall) main > div.grid:has(#weeklyChart) .max-w-\[10rem\] {
+  background: radial-gradient(circle, rgba(79, 140, 255, 0.14), transparent 68%) !important;
+  border-radius: 50%;
+}
+
+/* System status rows — inset instrument strips with a mint signal dot */
+body:has(#startCall) main > div.grid:has(#weeklyChart) [class*="bg-white/"] {
+  position: relative;
+  padding-left: 1.05rem !important;
+  background: var(--surface-inset) !important;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: var(--radius-chip) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+body:has(#startCall) main > div.grid:has(#weeklyChart) [class*="bg-white/"]::before {
+  content: "";
+  position: absolute;
+  left: 0.6rem; top: 50%;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+body:has(#startCall) main > div.grid:has(#weeklyChart) [class*="bg-white/"]:hover {
+  border-color: rgba(52, 211, 153, 0.2);
+  background: rgba(52, 211, 153, 0.05) !important;
+}
+body:has(#startCall) main > div.grid:has(#weeklyChart) .text-slate-300 {
+  color: var(--text-secondary) !important;
+  font-size: 0.8125rem;
+}
+body:has(#startCall) main > div.grid:has(#weeklyChart) .text-green-400 {
+  color: #6ee7b7 !important;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+/* ==================== RECENT ACTIVITY — EDITORIAL LIST ROWS ==================== */
+body:has(#startCall) main > div.grid.lg\:grid-cols-2 {
+  gap: 1.25rem !important;
+}
+body:has(#startCall) main > div.grid.lg\:grid-cols-2 > .section-card {
+  padding: 1.4rem 1.5rem !important;
+  border-radius: var(--radius-panel) !important;
+  background: var(--surface-panel) !important;
+  background-color: rgba(9, 13, 27, 0.36) !important;
+}
+body:has(#startCall) .section-card a.text-teal-300 {
+  color: var(--accent-ice) !important;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.3rem 0.55rem;
+  margin: -0.3rem -0.55rem;
+  border-radius: 0.55rem;
+  transition: color 0.2s ease, background 0.2s ease;
 }
 body:has(#startCall) .section-card a.text-teal-300:hover {
   color: #e0f2fe !important;
-  background: rgba(125,211,252,0.10);
-  text-shadow: 0 0 12px rgba(125,211,252,0.5);
+  background: rgba(125, 211, 252, 0.09);
 }
-body:has(#startCall) .section-card [class*="bg-white/"] {
-  background: rgba(255,255,255,0.045) !important;
-  border: 1px solid rgba(255,255,255,0.06);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
-}
+
+/* Dynamic list rows injected by dashboard.js carry .glass */
 body:has(#startCall) #recentCalls > div,
 body:has(#startCall) #recentChats > div,
 body:has(#startCall) #recentAgents > div,
 body:has(#startCall) #recentKnowledge > div {
-  padding: 0.85rem 0.95rem;
-  margin: 0 -0.25rem;
-  border-radius: 0.9rem;
-  border: 1px solid transparent;
-  transition: all .22s ease;
+  padding: 0.9rem 1rem !important;
+  margin: 0;
+  border-radius: var(--radius-chip) !important;
+  background: rgba(255, 255, 255, 0.028) !important;
+  background-color: transparent !important;
+  border: 1px solid transparent !important;
+  border-bottom-color: rgba(255, 255, 255, 0.065) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 body:has(#startCall) #recentCalls > div:hover,
 body:has(#startCall) #recentChats > div:hover,
 body:has(#startCall) #recentAgents > div:hover,
 body:has(#startCall) #recentKnowledge > div:hover {
-  background: rgba(125,211,252,0.06);
-  border-color: rgba(125,211,252,0.12);
+  background: rgba(125, 211, 252, 0.055) !important;
+  border-color: rgba(125, 211, 252, 0.14) !important;
+  border-bottom-color: rgba(125, 211, 252, 0.14) !important;
   transform: translateX(3px);
 }
-body:has(#startCall) .h-52,
-body:has(#startCall) .max-w-\\[10rem\\] { filter: drop-shadow(0 10px 24px rgba(56,189,248,0.12)); }
-
-/* ==================== STATUS / USAGE / RECENT NUMBERS ==================== */
-body:has(#startCall) #callStatusPanel,
-body:has(#startCall) #usagePanel {
-  border-radius: 1.35rem !important;
-  padding: 1.35rem 1.45rem !important;
+body:has(#startCall) #recentCalls > div h3,
+body:has(#startCall) #recentAgents > div h3,
+body:has(#startCall) #recentKnowledge > div h3 {
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
-body:has(#startCall) #callStatusBadge {
-  backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 0 18px rgba(125,211,252,0.10);
-  font-weight: 700;
-  letter-spacing: 0.01em;
+body:has(#startCall) #recentCalls > div .text-slate-400,
+body:has(#startCall) #recentChats > div .text-slate-400,
+body:has(#startCall) #recentAgents > div .text-slate-400,
+body:has(#startCall) #recentKnowledge > div .text-slate-400 {
+  color: var(--text-secondary) !important;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
-body:has(#startCall) #usageProgress {
-  background: rgba(255,255,255,0.06) !important;
-  border: 1px solid rgba(255,255,255,0.06);
-  box-shadow: inset 0 2px 6px rgba(0,0,0,0.28);
-  height: 0.72rem !important;
+/* Semantic status pills in activity rows */
+body:has(#startCall) #recentCalls [class*="bg-green-500/20"] {
+  background: rgba(52, 211, 153, 0.12) !important;
+  color: #6ee7b7 !important;
+  border: 1px solid rgba(52, 211, 153, 0.24);
 }
-body:has(#startCall) #usageBar {
-  background: linear-gradient(90deg, #38bdf8, #6366f1 50%, #c084fc) !important;
-  box-shadow: 0 0 20px rgba(99,102,241,0.65), 0 0 36px rgba(56,189,248,0.30);
+body:has(#startCall) #recentCalls [class*="bg-yellow-500/20"] {
+  background: rgba(251, 191, 36, 0.12) !important;
+  color: #fcd34d !important;
+  border: 1px solid rgba(251, 191, 36, 0.24);
 }
-body:has(#startCall) #usageHint { color: #8ea2c2 !important; }
-body:has(#startCall) #usageUpgradeLink {
-  color: #bae6fd !important;
-  border-color: rgba(125,211,252,0.28) !important;
-  background: linear-gradient(120deg, rgba(56,189,248,0.14), rgba(99,102,241,0.14)) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 20px -8px rgba(56,189,248,0.45);
+body:has(#startCall) #recentCalls [class*="bg-red-500/20"] {
+  background: rgba(251, 113, 133, 0.12) !important;
+  color: #fda4af !important;
+  border: 1px solid rgba(251, 113, 133, 0.24);
 }
-body:has(#startCall) #recentNumbersBar { gap: 0.65rem; }
-body:has(#startCall) #recentNumbersBar > span { color: #8fa3c4 !important; }
-body:has(#startCall) #recentNumbersList button,
-body:has(#startCall) #recentNumbersList a {
-  background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.03));
-  border: 1px solid rgba(255,255,255,0.10);
-  color: #e0f2fe;
-  backdrop-filter: blur(12px);
-  border-radius: 999px;
-  padding: 0.38rem 0.85rem;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
-  transition: all .22s ease;
-}
-body:has(#startCall) #recentNumbersList button:hover,
-body:has(#startCall) #recentNumbersList a:hover {
-  background: linear-gradient(180deg, rgba(99,102,241,0.24), rgba(56,189,248,0.12));
-  border-color: rgba(186,230,253,0.35);
-  color: #ffffff;
-  transform: translateY(-2px);
-  box-shadow: 0 10px 22px -8px rgba(99,102,241,0.65), inset 0 1px 0 rgba(255,255,255,0.3);
+body:has(#startCall) #recentCalls .text-emerald-300 { color: #6ee7b7 !important; }
+body:has(#startCall) #recentCalls .text-red-300 { color: #fda4af !important; }
+body:has(#startCall) #recentChats .text-teal-300 { color: var(--accent-ice) !important; }
+/* Empty states */
+body:has(#startCall) #recentCalls > p,
+body:has(#startCall) #recentChats > p,
+body:has(#startCall) #recentAgents > p,
+body:has(#startCall) #recentKnowledge > p {
+  color: var(--text-muted) !important;
+  font-size: 0.8125rem;
+  padding: 1rem 0.25rem;
+  border-top: 1px solid var(--hairline);
 }
 
-/* ==================== GLOBAL POLISH ==================== */
-body:has(#startCall) .text-teal-300 { color: #7dd3fc !important; }
-body:has(#startCall) ::selection { background: rgba(99,102,241,0.38); color: #fff; }
-body:has(#startCall) ::-webkit-scrollbar { width: 9px; height: 9px; }
-body:has(#startCall) ::-webkit-scrollbar-track { background: transparent; }
-body:has(#startCall) ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(125,211,252,0.28), rgba(168,85,247,0.22));
-  border-radius: 999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
+/* ==================== TOAST, FOCUS & SCROLLBAR ==================== */
+body:has(#startCall) #toast {
+  border-radius: var(--radius-chip) !important;
+  border: 1px solid var(--hairline-strong) !important;
+  border-left: 3px solid var(--accent-blue) !important;
+  background: rgba(13, 18, 34, 0.94) !important;
+  color: var(--text-primary) !important;
+  font-size: 0.875rem;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 20px 48px -16px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  animation: dashToastIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
-body:has(#startCall) ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, rgba(125,211,252,0.48), rgba(168,85,247,0.38));
-  border: 2px solid transparent;
-  background-clip: padding-box;
+@keyframes dashToastIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
+body:has(#startCall) #toast.bg-green-600 { border-left-color: var(--mint) !important; }
+body:has(#startCall) #toast.bg-red-600 { border-left-color: var(--rose) !important; }
+body:has(#startCall) #toast.bg-yellow-500 { border-left-color: var(--amber) !important; }
+
 body:has(#startCall) a:focus-visible,
 body:has(#startCall) button:focus-visible,
 body:has(#startCall) input:focus-visible,
 body:has(#startCall) select:focus-visible {
-  outline: 2px solid rgba(125,211,252,0.9);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent-ice) !important;
+  outline-offset: 3px !important;
+}
+body:has(#startCall) ::-webkit-scrollbar { width: 8px; height: 8px; }
+body:has(#startCall) ::-webkit-scrollbar-track { background: transparent; }
+body:has(#startCall) ::-webkit-scrollbar-thumb {
+  background: rgba(147, 197, 253, 0.22);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+body:has(#startCall) ::-webkit-scrollbar-thumb:hover {
+  background: rgba(125, 211, 252, 0.38);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 /* ==================== RESPONSIVE ==================== */
-@media (max-width: 1024px) {
-  body:has(#startCall) .app-sidebar { width: 15rem; }
-  body:has(#startCall) main { padding: 1.5rem 1.15rem 2rem; }
-}
-@media (max-width: 768px) {
-  body:has(#startCall) .flex.min-h-screen { display: block; }
+@media (max-width: 1023px) {
   body:has(#startCall) .app-sidebar {
-    width: 100%; min-height: auto; padding: 0.85rem 1rem;
-    border-right: 0 !important; border-bottom: 1px solid rgba(255,255,255,0.07) !important;
+    width: 100%;
+    min-height: auto;
+    padding: 0.85rem 1rem;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--hairline) !important;
   }
-  body:has(#startCall) .app-sidebar > a[href="/dashboard"] { margin-bottom: 0.6rem; }
-  body:has(#startCall) .app-sidebar nav { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 0.4rem; }
+  body:has(#startCall) .app-sidebar > a[href="/dashboard"] { margin-bottom: 0.5rem; font-size: 1.25rem; }
+  body:has(#startCall) .app-sidebar nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.4rem;
+    -webkit-overflow-scrolling: touch;
+  }
   body:has(#startCall) .app-sidebar-link {
-    justify-content: center; min-height: 2.7rem; padding: 0.55rem 0.7rem;
-    font-size: 0.78rem; white-space: nowrap; flex-shrink: 0;
+    min-height: 2.6rem;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
-  body:has(#startCall) .app-sidebar-logout { margin-top: 0.6rem; }
-  body:has(#startCall) main { padding: 1rem; }
-  body:has(#startCall) main > div:first-of-type { padding: 1.1rem; border-radius: 1.2rem; }
-  body:has(#startCall) #startCall { width: 100%; justify-content: center; }
-  body:has(#startCall) .stat-card > div { font-size: 1.9rem !important; }
+  body:has(#startCall) .app-sidebar-link:hover { transform: none; }
+  body:has(#startCall) .app-sidebar-dot { display: none; }
+  body:has(#startCall) .app-sidebar-logout { margin-top: 0.5rem; width: auto; }
+  body:has(#startCall) main { padding: 1.25rem; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  body:has(#startCall) main > div:first-of-type {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.25rem;
+  }
+  body:has(#startCall) main > div:first-of-type > div:last-child {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  body:has(#startCall) #callAgent { width: 13rem !important; }
+  body:has(#startCall) #callTo {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0;
+  }
+  body:has(#startCall) #startCall { width: auto !important; }
+}
+@media (max-width: 767px) {
+  body:has(#startCall) main > div:first-of-type {
+    padding: 1.2rem;
+    border-radius: var(--radius-panel) !important;
+  }
+  body:has(#startCall) main > div:first-of-type > div:last-child { flex-wrap: wrap; }
+  body:has(#startCall) #callAgent,
+  body:has(#startCall) #callTo,
+  body:has(#startCall) #startCall { width: 100% !important; justify-content: center; }
+  body:has(#startCall) .stat-card p { font-size: 0.625rem; }
 }
 @media (max-width: 480px) {
+  body:has(#startCall) main { padding: 1rem 0.85rem 2rem; }
   body:has(#startCall) .quick-card,
-  body:has(#startCall) .stat-card,
-  body:has(#startCall) .section-card { border-radius: 1rem !important; }
+  body:has(#startCall) .section-card { padding: 1.1rem !important; }
+  body:has(#startCall) main > div.grid:has(.stat-card) > .stat-card { padding: 0.85rem 0.95rem !important; }
+  body:has(#startCall) .stat-card > div { font-size: 1.55rem !important; }
+}
+
+/* ==================== REDUCED MOTION / TOUCH ==================== */
+@media (hover: none) {
+  body:has(#startCall) main > div:first-of-type::after,
+  body:has(#startCall) #startCall::before,
+  body:has(#startCall) #startCall,
+  body:has(#startCall) > .app-aurora .app-aurora__blob {
+    animation: none !important;
+  }
+  body:has(#startCall) .quick-card::after,
+  body:has(#startCall) .section-card::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   body:has(#startCall) *,
@@ -607,4 +1087,8 @@ body:has(#startCall) select:focus-visible {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  body:has(#startCall) main > div:first-of-type::after,
+  body:has(#startCall) #startCall::before,
+  body:has(#startCall) .quick-card::after,
+  body:has(#startCall) .section-card::after { display: none !important; }
 }
