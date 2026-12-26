@@ -1,361 +1,483 @@
-/*
- * AI CallHub — Dashboard UI Polish
- * Drop-in visual layer only.
- * No routes, IDs, JavaScript hooks, or backend behavior changed.
+﻿/*
+ * AI CallHub — Dashboard Glass Polish (v4)
+ * Scoped to dashboard only (body:has(#startCall)).
+ * Visual-only: no IDs/routes/JS behavior changed.
  */
 
 :root {
-    --hub-bg: #070b17;
-    --hub-panel: rgba(15, 23, 42, 0.72);
-    --hub-panel-soft: rgba(15, 23, 42, 0.48);
-    --hub-border: rgba(148, 163, 184, 0.14);
-    --hub-border-hover: rgba(45, 212, 191, 0.38);
-    --hub-text: #f8fafc;
-    --hub-muted: #94a3b8;
-    --hub-blue: #2dd4bf;
-    --hub-purple: #34d399;
+  --glass-bg: rgba(255, 255, 255, 0.055);
+  --glass-bg-strong: rgba(255, 255, 255, 0.085);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-border-soft: rgba(255, 255, 255, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.22);
+  --glass-shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
+  --teal: #2dd4bf;
+  --teal-soft: rgba(45, 212, 191, 0.16);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
 }
 
-/*
- * :has(#startCall) scopes these rules to the dashboard without requiring
- * a new body class or changing the existing EJS structure.
- */
+/* ====== Ambient glass background ====== */
 body:has(#startCall) {
-    background:
-        radial-gradient(circle at 8% 0%, rgba(13, 148, 136, 0.16), transparent 30%),
-        radial-gradient(circle at 96% 18%, rgba(16, 185, 129, 0.13), transparent 28%),
-        linear-gradient(135deg, #070b17 0%, #0a1020 48%, #080b17 100%);
-    color: var(--hub-text);
-    line-height: 1.5;
+  background:
+    radial-gradient(900px 500px at 8% -5%, rgba(45, 212, 191, 0.18), transparent 55%),
+    radial-gradient(700px 420px at 92% 10%, rgba(56, 189, 248, 0.12), transparent 55%),
+    radial-gradient(600px 500px at 70% 85%, rgba(16, 185, 129, 0.10), transparent 60%),
+    linear-gradient(180deg, #05080f 0%, #080d18 45%, #05080f 100%) !important;
+  color: var(--text);
+  overflow-x: hidden;
 }
 
 body:has(#startCall)::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -2;
-    pointer-events: none;
-    background-image:
-        linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
-    background-size: 54px 54px;
-    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 85%);
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, rgba(255,255,255,0.025) 0%, transparent 30%, transparent 70%, rgba(45,212,191,0.02) 100%);
 }
 
+body:has(#startCall)::after {
+  content: "";
+  position: fixed;
+  width: 520px;
+  height: 520px;
+  right: -120px;
+  top: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.08), rgba(45,212,191,0.06) 35%, transparent 68%);
+  filter: blur(10px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+body:has(#startCall) .flex.min-h-screen,
+body:has(#startCall) main {
+  position: relative;
+  z-index: 2;
+}
+
+/* ====== Sidebar glass ====== */
 body:has(#startCall) aside {
-    width: 17rem;
-    min-height: 100vh;
-    padding: 1.5rem 1rem;
-    background:
-        linear-gradient(180deg, rgba(15, 23, 42, 0.9), rgba(7, 11, 23, 0.82)),
-        radial-gradient(circle at 50% 0%, rgba(20, 184, 166, 0.12), transparent 42%);
-    border-right-color: rgba(148, 163, 184, 0.12);
-    box-shadow: 18px 0 60px rgba(0, 0, 0, 0.22);
+  width: 17rem;
+  min-height: 100vh;
+  padding: 1.5rem 1rem;
+  background: linear-gradient(180deg, rgba(18, 26, 44, 0.58), rgba(8, 12, 22, 0.52)) !important;
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  border-right: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 18px 0 50px rgba(0, 0, 0, 0.28), inset -1px 0 0 rgba(255,255,255,0.04) !important;
 }
 
 body:has(#startCall) aside > a:first-child {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0 0 2.75rem;
-    padding: 0.5rem 0.75rem;
-    font-size: 1.35rem;
-    letter-spacing: -0.045em;
-    background: linear-gradient(100deg, #5eead4, #2dd4bf 42%, #c4b5fd);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 2.25rem;
+  padding: 0.6rem 0.75rem;
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  background: linear-gradient(100deg, #99f6e4, #2dd4bf 45%, #a7f3d0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(45,212,191,0.18));
 }
-
 body:has(#startCall) aside > a:first-child span {
-    color: #2dd4bf;
-    -webkit-text-fill-color: #2dd4bf;
+  color: #5eead4;
+  -webkit-text-fill-color: #5eead4;
 }
 
 body:has(#startCall) nav {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
 }
 
 body:has(#startCall) .sidebar-link {
-    min-height: 2.9rem;
-    padding: 0.7rem 0.85rem;
-    border-radius: 0.85rem;
-    font-size: 0.9rem;
-    color: #94a3b8;
+  min-height: 2.9rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: 0.9rem;
+  font-size: 0.9rem;
+  color: #a8b7cc;
+  border: 1px solid transparent;
+  background: transparent;
 }
-
 body:has(#startCall) .sidebar-link:hover {
-    background: rgba(45, 212, 191, 0.1);
-    color: #ccfbf1;
-    transform: translateX(3px);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #ecfeff;
+  transform: translateX(3px);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.12);
 }
-
 body:has(#startCall) .sidebar-link.active {
-    background:
-        linear-gradient(100deg, rgba(20, 184, 166, 0.2), rgba(16, 185, 129, 0.1)),
-        rgba(30, 41, 59, 0.58);
-    border-color: rgba(45, 212, 191, 0.25);
-    color: #ccfbf1;
-    box-shadow:
-        0 10px 28px rgba(13, 148, 136, 0.12),
-        inset 3px 0 0 #2dd4bf;
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.22), rgba(45, 212, 191, 0.06)) !important;
+  border: 1px solid rgba(45, 212, 191, 0.28) !important;
+  color: #ccfbf1 !important;
+  box-shadow:
+    0 10px 28px rgba(13, 148, 136, 0.16),
+    inset 0 1px 0 rgba(255,255,255,0.12),
+    inset 3px 0 0 #2dd4bf !important;
 }
 
 body:has(#startCall) aside > button {
-    min-height: 2.85rem;
-    margin-top: 1.5rem;
-    border-radius: 0.85rem;
-    font-size: 0.875rem;
+  min-height: 2.9rem;
+  margin-top: 1.5rem;
+  border-radius: 0.9rem;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(248, 113, 113, 0.22) !important;
+  backdrop-filter: blur(10px);
+}
+body:has(#startCall) aside > button:hover {
+  background: rgba(248, 113, 113, 0.1) !important;
+  border-color: rgba(248, 113, 113, 0.35) !important;
 }
 
+/* ====== Main layout ====== */
 body:has(#startCall) main {
-    width: 100%;
-    max-width: 1500px;
-    margin: 0 auto;
-    padding: 2.25rem clamp(1.25rem, 3vw, 3.25rem);
+  width: 100%;
+  max-width: 1580px;
+  margin: 0 auto;
+  padding: 2rem clamp(1.1rem, 2.8vw, 2.8rem) 2.5rem;
+}
+
+/* ====== Header / hero ====== */
+body:has(#startCall) main > div:first-of-type {
+  position: relative;
+  padding: 1.35rem 1.35rem 1.25rem;
+  margin-bottom: 1.5rem !important;
+  border-radius: 1.35rem;
+  background: linear-gradient(135deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03) 45%, rgba(45,212,191,0.05));
+  border: 1px solid rgba(255,255,255,0.12);
+  box-shadow: 0 16px 45px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.16);
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  overflow: hidden;
+}
+body:has(#startCall) main > div:first-of-type::before {
+  content: "";
+  position: absolute;
+  top: -60px;
+  right: -40px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(45,212,191,0.22), transparent 68%);
+  pointer-events: none;
 }
 
 body:has(#startCall) #welcome {
-    color: #f8fafc;
-    letter-spacing: -0.055em;
-    text-wrap: balance;
+  font-size: clamp(1.8rem, 3.2vw, 2.8rem) !important;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  color: #f8fafc;
+  text-shadow: 0 8px 30px rgba(0,0,0,0.25);
 }
+body:has(#startCall) #welcome span {
+  background: linear-gradient(90deg, #5eead4, #67e8f9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ====== Inputs / primary action ====== */
+body:has(#startCall) #callAgent,
+body:has(#startCall) #callTo {
+  min-height: 3rem;
+  border-radius: 0.9rem !important;
+  background: rgba(10, 16, 30, 0.45) !important;
+  border: 1px solid rgba(255,255,255,0.12) !important;
+  color: #f1f5f9 !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 20px rgba(0,0,0,0.12);
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+body:has(#startCall) #callAgent:hover,
+body:has(#startCall) #callTo:hover {
+  border-color: rgba(255,255,255,0.22) !important;
+  background: rgba(15, 23, 42, 0.6) !important;
+}
+body:has(#startCall) #callAgent:focus,
+body:has(#startCall) #callTo:focus {
+  border-color: rgba(45,212,191,0.55) !important;
+  box-shadow: 0 0 0 4px rgba(45,212,191,0.12), 0 10px 24px rgba(0,0,0,0.18) !important;
+}
+body:has(#startCall) #callTo::placeholder { color: #7c8ba1; }
 
 body:has(#startCall) #startCall {
-    min-height: 3rem;
-    padding-inline: 1.15rem;
-    border: 1px solid rgba(147, 197, 253, 0.22);
-    border-radius: 0.9rem;
-    background:
-        linear-gradient(135deg, #0d9488, #4f46e5 55%, #10b981),
-        #0d9488;
-    box-shadow:
-        0 16px 34px rgba(13, 148, 136, 0.24),
-        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  min-height: 3rem;
+  padding: 0.85rem 1.35rem !important;
+  border-radius: 0.9rem !important;
+  border: 1px solid rgba(153, 246, 228, 0.28) !important;
+  background: linear-gradient(135deg, #14b8a6 0%, #0d9488 35%, #0f766e 100%) !important;
+  color: #042f2e !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+  box-shadow:
+    0 14px 30px rgba(13, 148, 136, 0.30),
+    0 0 0 1px rgba(45,212,191,0.15),
+    inset 0 1px 0 rgba(255,255,255,0.35) !important;
+  text-shadow: none;
 }
-
 body:has(#startCall) #startCall:hover {
-    box-shadow:
-        0 20px 42px rgba(79, 70, 229, 0.32),
-        inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  transform: translateY(-2px) scale(1.01) !important;
+  box-shadow:
+    0 18px 38px rgba(13, 148, 136, 0.38),
+    0 0 28px rgba(45,212,191,0.18),
+    inset 0 1px 0 rgba(255,255,255,0.45) !important;
 }
 
+/* ====== Glass surfaces (the "sheesha") ====== */
 body:has(#startCall) .glass {
-    background:
-        linear-gradient(145deg, rgba(30, 41, 59, 0.64), rgba(15, 23, 42, 0.58)),
-        rgba(15, 23, 42, 0.65);
-    border: 1px solid var(--hub-border);
-    box-shadow:
-        0 14px 35px rgba(0, 0, 0, 0.12),
-        inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  position: relative;
+  background: linear-gradient(160deg, rgba(255,255,255,0.10), rgba(255,255,255,0.035) 38%, rgba(255,255,255,0.02) 100%) !important;
+  background-color: rgba(14, 20, 35, 0.42) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  box-shadow:
+    0 18px 45px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 0 0 1px rgba(255,255,255,0.02) !important;
+  backdrop-filter: blur(26px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(145%) !important;
+  overflow: hidden;
+}
+body:has(#startCall) .glass::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), rgba(153,246,228,0.35), transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+/* keep existing app-premium reflection but make it softer */
+body:has(#startCall) .glass::after {
+  background: linear-gradient(115deg,
+    transparent 0%,
+    rgba(255,255,255,0.03) 40%,
+    rgba(255,255,255,0.11) 50%,
+    rgba(255,255,255,0.03) 60%,
+    transparent 100%) !important;
 }
 
-body:has(#startCall) .quick-card,
-body:has(#startCall) .stat-card,
-body:has(#startCall) .section-card {
-    border-radius: 1rem;
+body:has(#startCall) .glass:hover {
+  border-color: rgba(153, 246, 228, 0.28) !important;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(45,212,191,0.06),
+    inset 0 1px 0 rgba(255,255,255,0.28) !important;
 }
 
+/* ====== Quick actions ====== */
 body:has(#startCall) .quick-card {
-    min-height: 9.5rem;
-    padding: 1.25rem;
+  min-height: 9.75rem;
+  padding: 1.35rem !important;
+  border-radius: 1.2rem !important;
+  transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
 }
-
-body:has(#startCall) .quick-card:hover,
-body:has(#startCall) .section-card:hover,
-body:has(#startCall) .stat-card:hover {
-    border-color: var(--hub-border-hover);
-    box-shadow:
-        0 22px 45px rgba(0, 0, 0, 0.2),
-        0 0 0 1px rgba(45, 212, 191, 0.04);
+body:has(#startCall) .quick-card:hover {
+  transform: translateY(-6px) !important;
 }
-
 body:has(#startCall) .quick-card > div:first-child {
-    display: flex;
-    width: 2.75rem;
-    height: 2.75rem;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 1.1rem;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 1.1rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03));
+  box-shadow: 0 10px 22px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.2);
+  font-size: 1.35rem;
 }
-
 body:has(#startCall) .quick-card h3 {
-    color: #f1f5f9;
-    letter-spacing: -0.02em;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.02em;
+}
+body:has(#startCall) .quick-card p {
+  color: #9fb0c5;
+  line-height: 1.55;
 }
 
-body:has(#startCall) .quick-card p,
-body:has(#startCall) .stat-card p {
-    color: #94a3b8;
-}
-
+/* ====== Stat cards ====== */
 body:has(#startCall) .stat-card {
-    min-height: 7.2rem;
-    padding: 1.2rem 1.25rem;
+  min-height: 7.4rem;
+  padding: 1.2rem 1.25rem !important;
+  border-radius: 1.1rem !important;
+  transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
 }
-
-body:has(#startCall) .stat-card::after {
-    content: "";
-    position: absolute;
-    right: -2.5rem;
-    bottom: -3.5rem;
-    width: 8rem;
-    height: 8rem;
-    border-radius: 999px;
-    background: rgba(45, 212, 191, 0.08);
-    filter: blur(20px);
-    pointer-events: none;
+body:has(#startCall) .stat-card:hover {
+  transform: translateY(-5px) !important;
 }
-
+body:has(#startCall) .stat-card p {
+  color: #9aabc0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
 body:has(#startCall) .stat-card > div {
-    letter-spacing: -0.06em;
+  margin-top: 0.55rem;
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-shadow: 0 8px 24px rgba(0,0,0,0.25);
+}
+body:has(#startCall) .stat-card::after {
+  content: "";
+  position: absolute;
+  right: -20px;
+  bottom: -24px;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, rgba(45,212,191,0.22), rgba(45,212,191,0.02) 60%, transparent 72%);
+  filter: blur(2px);
+  pointer-events: none;
 }
 
+/* ====== Section cards / charts / lists ====== */
 body:has(#startCall) .section-card {
-    padding: 1.35rem;
+  padding: 1.4rem !important;
+  border-radius: 1.2rem !important;
 }
-
 body:has(#startCall) .section-card h2,
 body:has(#startCall) .section-card h3 {
-    color: #f8fafc;
-    letter-spacing: -0.035em;
+  color: #f8fafc;
+  letter-spacing: -0.03em;
+}
+body:has(#startCall) .section-card .text-slate-500,
+body:has(#startCall) .section-card .text-slate-400 {
+  color: #95a6bb !important;
 }
 
-body:has(#startCall) .section-card [class*="bg-slate-800"] {
-    background: rgba(51, 65, 85, 0.48);
+body:has(#startCall) #recentCalls > div,
+body:has(#startCall) #recentChats > div,
+body:has(#startCall) #recentAgents > div,
+body:has(#startCall) #recentKnowledge > div {
+  border-radius: 0.85rem;
 }
 
-body:has(#startCall) #recentCalls,
-body:has(#startCall) #recentChats,
-body:has(#startCall) #recentAgents,
-body:has(#startCall) #recentKnowledge {
-    min-height: 4.25rem;
+body:has(#startCall) .section-card [class*="bg-slate-800"],
+body:has(#startCall) .section-card [class*="bg-white/"] {
+  backdrop-filter: blur(8px);
 }
 
-body:has(#startCall) #toast {
-    border: 1px solid rgba(147, 197, 253, 0.2);
-    background: rgba(15, 23, 42, 0.94);
-    backdrop-filter: blur(14px);
+/* ====== Live status / usage panels ====== */
+body:has(#startCall) #callStatusPanel,
+body:has(#startCall) #usagePanel {
+  border-radius: 1.2rem !important;
+}
+body:has(#startCall) #callStatusBadge {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+body:has(#startCall) #usageBar {
+  box-shadow: 0 0 18px rgba(45,212,191,0.35);
+}
+body:has(#startCall) #usageProgress {
+  background: rgba(255,255,255,0.08) !important;
+  border: 1px solid rgba(255,255,255,0.06);
 }
 
+/* ====== Recent numbers bar ====== */
+body:has(#startCall) #recentNumbersBar {
+  padding: 0.25rem 0;
+}
+body:has(#startCall) #recentNumbersList button,
+body:has(#startCall) #recentNumbersList a {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: #dbe7f5;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 999px;
+  transition: all .2s ease;
+}
+body:has(#startCall) #recentNumbersList button:hover,
+body:has(#startCall) #recentNumbersList a:hover {
+  background: rgba(45,212,191,0.1);
+  border-color: rgba(45,212,191,0.28);
+  color: #ccfbf1;
+  transform: translateY(-1px);
+}
+
+/* ====== Scrollbar ====== */
+body:has(#startCall) ::-webkit-scrollbar { width: 8px; height: 8px; }
+body:has(#startCall) ::-webkit-scrollbar-track { background: transparent; }
+body:has(#startCall) ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+body:has(#startCall) ::-webkit-scrollbar-thumb:hover {
+  background: rgba(94, 234, 212, 0.28);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* ====== Focus visibility ====== */
 body:has(#startCall) a:focus-visible,
-body:has(#startCall) button:focus-visible {
-    outline: 2px solid #5eead4;
-    outline-offset: 3px;
+body:has(#startCall) button:focus-visible,
+body:has(#startCall) input:focus-visible,
+body:has(#startCall) select:focus-visible {
+  outline: 2px solid rgba(94, 234, 212, 0.85);
+  outline-offset: 2px;
 }
 
+/* ====== Responsive ====== */
 @media (max-width: 1024px) {
-    body:has(#startCall) aside {
-        width: 14.5rem;
-    }
-
-    body:has(#startCall) main {
-        padding: 1.75rem 1.25rem;
-    }
+  body:has(#startCall) aside { width: 15rem; }
+  body:has(#startCall) main { padding: 1.5rem 1.15rem 2rem; }
 }
-
 @media (max-width: 768px) {
-    body:has(#startCall) .flex.min-h-screen {
-        display: block;
-    }
-
-    body:has(#startCall) aside {
-        width: 100%;
-        min-height: auto;
-        padding: 0.8rem 1rem;
-        border-right: 0;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-    }
-
-    body:has(#startCall) aside > a:first-child {
-        margin-bottom: 0.8rem;
-    }
-
-    body:has(#startCall) nav {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.35rem;
-    }
-
-    body:has(#startCall) .sidebar-link {
-        justify-content: center;
-        min-height: 2.7rem;
-        padding: 0.55rem 0.4rem;
-        font-size: 0.72rem;
-    }
-
-    body:has(#startCall) .sidebar-link > div {
-        gap: 0.3rem;
-    }
-
-    body:has(#startCall) .sidebar-link > div > span:last-child,
-    body:has(#startCall) .sidebar-link > span:last-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    body:has(#startCall) .sidebar-link.active {
-        box-shadow: inset 0 -2px 0 #2dd4bf;
-    }
-
-    body:has(#startCall) aside > button {
-        margin-top: 0.75rem;
-    }
-
-    body:has(#startCall) main {
-        padding: 1.25rem;
-    }
+  body:has(#startCall) .flex.min-h-screen { display: block; }
+  body:has(#startCall) aside {
+    width: 100%;
+    min-height: auto;
+    padding: 0.85rem 1rem;
+    border-right: 0 !important;
+    border-bottom: 1px solid rgba(255,255,255,0.1) !important;
+  }
+  body:has(#startCall) aside > a:first-child { margin-bottom: 0.75rem; }
+  body:has(#startCall) nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  body:has(#startCall) .sidebar-link {
+    justify-content: center;
+    min-height: 2.7rem;
+    padding: 0.55rem 0.4rem;
+    font-size: 0.72rem;
+  }
+  body:has(#startCall) .sidebar-link > div { gap: 0.3rem; }
+  body:has(#startCall) .sidebar-link > div > span:last-child,
+  body:has(#startCall) .sidebar-link > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  body:has(#startCall) aside > button { margin-top: 0.75rem; }
+  body:has(#startCall) main { padding: 1rem; }
+  body:has(#startCall) main > div:first-of-type { padding: 1rem; }
+  body:has(#startCall) #startCall { width: 100%; justify-content: center; }
 }
-
 @media (max-width: 480px) {
-    body:has(#startCall) main {
-        padding: 1rem 0.85rem;
-    }
-
-    body:has(#startCall) nav {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    body:has(#startCall) .quick-card,
-    body:has(#startCall) .stat-card,
-    body:has(#startCall) .section-card {
-        border-radius: 0.85rem;
-    }
-
-    body:has(#startCall) .section-card {
-        padding: 1.05rem;
-    }
-}
-
-/* ============ BLACK PREMIUM BOOST ============ */
-body:has(#startCall) #startCall {
-    animation: dashPulse 2.6s ease-in-out infinite;
-    box-shadow: 0 14px 36px rgba(16,185,129,0.32);
-}
-@keyframes dashPulse {
-    0%, 100% { box-shadow: 0 14px 36px rgba(16,185,129,0.3), 0 0 0 0 rgba(45,212,191,0.35); }
-    50%      { box-shadow: 0 18px 44px rgba(16,185,129,0.42), 0 0 0 10px rgba(45,212,191,0); }
-}
-body:has(#startCall) .sidebar-link.active {
-    box-shadow: inset 4px 0 16px -6px rgba(45,212,191,0.25);
-}
-body:has(#startCall) .stat-card {
-    backdrop-filter: blur(16px) saturate(1.1);
-    -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  body:has(#startCall) nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body:has(#startCall) .stat-card > div { font-size: 1.7rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    body:has(#startCall) *,
-    body:has(#startCall) *::before,
-    body:has(#startCall) *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
-        transition-duration: 0.01ms !important;
-    }
+  body:has(#startCall) *, body:has(#startCall) *::before, body:has(#startCall) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
