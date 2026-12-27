@@ -387,9 +387,6 @@ app.get("/terms", (req, res) => {
     res.render("terms");
 });
 
-app.get("/hello", (req, res) => {
-    res.send("Hello, Welcome to My Backend Course!");
-});
 app.get("/profile", (req, res) => {
     res.render("profile");
 });
