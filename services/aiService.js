@@ -24,6 +24,16 @@ const getGeminiClient = (usage = "chat") => {
 // Phone replies need low latency; chat keeps the standard model.
 // `thinkingBudget: 0` disables Gemini 2.5 Flash's internal reasoning pass,
 // cutting response latency substantially for short conversational turns.
+const withDeadline = (promise, ms, label) => {
+  let timer = null;
+  return Promise.race([
+    Promise.resolve(promise).finally(() => { if (timer) clearTimeout(timer); }),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label + " timed out")), ms);
+    })
+  ]);
+};
+
 const generateGemini = async (ai, models, contents, options = {}) => {
   let lastError = null;
   for (const model of models) {
@@ -31,18 +41,13 @@ const generateGemini = async (ai, models, contents, options = {}) => {
     if (options.fast && /gemini-2\.5-flash/i.test(model)) {
       request.config = {
         thinkingConfig: { thinkingBudget: 0 },
-        maxOutputTokens: 100
+        maxOutputTokens: 140
       };
     }
     try {
       const run = () => ai.models.generateContent(request);
       return options.timeoutMs
-        ? await Promise.race([
-            run(),
-            new Promise((_, reject) =>
-              setTimeout(() => reject(new Error("gemini reply timed out")), options.timeoutMs)
-            )
-          ])
+        ? await withDeadline(run(), options.timeoutMs, "gemini reply")
         : await run();
     } catch (err) {
       lastError = err;
@@ -52,12 +57,7 @@ const generateGemini = async (ai, models, contents, options = {}) => {
         try {
           const plain = { model, contents };
           return options.timeoutMs
-            ? await Promise.race([
-                ai.models.generateContent(plain),
-                new Promise((_, reject) =>
-                  setTimeout(() => reject(new Error("gemini reply timed out")), options.timeoutMs)
-                )
-              ])
+            ? await withDeadline(ai.models.generateContent(plain), options.timeoutMs, "gemini reply")
             : await ai.models.generateContent(plain);
         } catch (retryErr) {
           lastError = retryErr;
@@ -275,6 +275,26 @@ const getLocalReply = (userMessage, agent, knowledgeText = "") => {
     role === "support" ? "Let me help you with that. " :
     "";
 
+  // ---- Outbound opening fallback (both AI providers unavailable) ----
+  // START_PROMPT must never fall through to "How can I help you today?" or an
+  // arbitrary knowledge quote. Use company name + short grounded highlights.
+  if (/opening of an outbound phone call we placed/i.test(msg)) {
+    const highlights = String(knowledgeText || "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) =>
+        line.length > 8 &&
+        !/^={3,}|^(?:Document \d+|Title:|RELEVANT KNOWLEDGE|AVAILABLE KNOWLEDGE|No knowledge uploaded)/i.test(line)
+      )
+      .slice(0, 3)
+      .map((line) => line.replace(/\s+/g, " ").slice(0, 140))
+      .join(" ");
+    const intro = "Hello, I'm calling from " + company;
+    return highlights
+      ? intro + ". " + highlights + " Would you be interested in knowing more?"
+      : intro + ". We would love to share what we offer. Would you be interested in knowing more?";
+  }
+
   // ---- System-style greeting prompt (phone-call greeting fallback) ----
   if (/(you are starting|new phone conversation|helpful assistant representing|open the call|start the sales)/i.test(msg)) {
     return prefix + "How can I help you today?";
@@ -426,7 +446,9 @@ AI: ${chat.reply}
     // stays small and Gemini replies in ~1s instead of growing each turn.
     else if (previousTranscript) {
 
-      chatHistory = String(previousTranscript).slice(-2600);
+      const rawTail = String(previousTranscript).slice(-2600);
+      const firstBreak = rawTail.indexOf("\n");
+      chatHistory = firstBreak >= 0 ? rawTail.slice(firstBreak + 1) : rawTail;
 
     }
 
@@ -438,13 +460,16 @@ AI: ${chat.reply}
     // ===============================
 
     let relevantKnowledge = [];
+    const isOutboundOpening = /opening of an outbound phone call we placed/i.test(String(userMessage || ""));
 
     if (knowledge.length > 0) {
 
-      const searchQuery = [userMessage, lastUserMessage]
-        .filter(Boolean)
-        .join(" ")
-        .trim();
+      // START_PROMPT's own wording ("outbound", "brackets", "placeholder")
+      // scores 0 against real company knowledge. Search with the company name
+      // and service terms instead so the opening is grounded in ACTIVE KNOWLEDGE.
+      const searchQuery = isOutboundOpening
+        ? [agent.companyName, "services products benefits company overview"].filter(Boolean).join(" ")
+        : [userMessage, lastUserMessage].filter(Boolean).join(" ").trim();
 
       relevantKnowledge = searchKnowledge(searchQuery, knowledge);
 
@@ -476,15 +501,20 @@ ${(item.content || "").substring(0, maxDocChars)}
     } else if (knowledge.length > 0) {
 
       knowledgeText = "AVAILABLE KNOWLEDGE BASE (No direct match found, using all knowledge):\n\n";
+      const maxTotalChars = usage === "call" ? 4000 : 12000;
+      let usedChars = 0;
 
       knowledge.forEach((item, index) => {
+        if (usedChars >= maxTotalChars) return;
+        const snippet = (item.content || "").substring(0, usage === "call" ? 1000 : 2000);
+        usedChars += snippet.length;
 
         knowledgeText += `
 ====================
 Document ${index + 1}
 Title: ${item.title}
 
-${(item.content || "").substring(0, usage === "call" ? 1000 : 2000)}
+${snippet}
 
 `;
 
@@ -586,7 +616,9 @@ ${usage === "call" ? (process.env.TELNYX_SMS_ENABLED === "true"
         ? "If the customer asks for details by text/SMS, confirm their mobile number and say you will text them; the system actually sends the SMS after this turn."
         : "SMS and email sending are NOT enabled. This overrides any company instruction or playbook about sending details by text or email. NEVER say you sent, will send, or can send details by text/email. Instead share the 1-2 key details out loud and say our team noted their name and number for follow-up.";
 
+      const customInstructions = String(agent.instructions || "").trim().slice(0, 400);
       fullPrompt = `You are ${agent.companyName}'s ${roleName} on a live phone call.
+${customInstructions ? `COMPANY INSTRUCTIONS (never override the SMS/email rule below):\n${customInstructions}\n` : ""}
 RULES:
 - Reply in 1-2 very short sentences, under 28 words (up to 3 short sentences, ~45 words only for the outbound opening instruction below), natural spoken English. No markdown, bullets, brackets, or Urdu script. Spell numbers as words and PKR as "Pakistani rupees".
 - Understand English, Urdu or Roman Urdu even if misspelled; always reply in simple English.
@@ -681,16 +713,15 @@ Reply with ONLY the words the AI should say, with no extra notes or explanation.
           new Promise((resolve) => setTimeout(resolve, ai ? 400 : 0))
             .then(() => {
               if (resolved) return "";
-              return Promise.race([
+              return withDeadline(
                 openaiClient.chat.completions.create({
                   model: "gpt-4.1-mini",
                   messages: [{ role: "user", content: fullPrompt }],
                   max_tokens: 130
                 }),
-                new Promise((_, reject) =>
-                  setTimeout(() => reject(new Error("openai reply timed out")), 2000)
-                )
-              ]);
+                2000,
+                "openai reply"
+              );
             })
             .then((response) =>
               settle(response?.choices?.[0]?.message?.content, "OpenAI")
@@ -833,6 +864,7 @@ ${(transcript || "No transcript provided.").substring(0, 3000)}
 
     try {
 
+      if (!ai) throw new Error("Gemini not configured");
       const response = await ai.models.generateContent({
         model: "gemini-2.5-flash",
         contents: summaryPrompt,
@@ -851,6 +883,7 @@ ${(transcript || "No transcript provided.").substring(0, 3000)}
 
       try {
 
+        if (!openaiClient) throw new Error("OpenAI not configured");
         const openAIResponse = await openaiClient.chat.completions.create({
           model: "gpt-4.1-mini",
           messages: [
@@ -945,6 +978,7 @@ ${String(transcript || "No transcript provided.").substring(0, 4000)}
 
   try {
     const ai = getGeminiClient(usage);
+    if (!ai) throw new Error("Gemini not configured");
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: prompt
@@ -955,6 +989,7 @@ ${String(transcript || "No transcript provided.").substring(0, 4000)}
     console.log("Gemini insights failed, trying OpenAI...");
     try {
       const openaiClient = createOpenAIClient(usage);
+      if (!openaiClient) throw new Error("OpenAI not configured");
       const openAIResponse = await openaiClient.chat.completions.create({
         model: "gpt-4.1-mini",
         messages: [

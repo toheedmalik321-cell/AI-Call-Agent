@@ -88,6 +88,7 @@ const attachWebSocket = (server) => {
         let ended = false;
         let mediaFrames = 0;
         let codec = ""; // resolved from start.media_format or first frame
+        let sampleRate = 8000; // from start.media_format when available
         let turnStartedAt = 0;
         let noiseFloor = 320; // adaptive line-noise baseline
         let voiceFrames = 0;
@@ -182,6 +183,7 @@ const attachWebSocket = (server) => {
         };
 
         let tailVoiceFrames = 0;
+        const TAIL_MAX_CHUNKS = 300; // ~6s at 20ms/frame; keep start of barge-in
 
         const resetTurnState = () => {
             if (tailTimer) { clearTimeout(tailTimer); tailTimer = null; }
@@ -236,9 +238,9 @@ const attachWebSocket = (server) => {
                 if (tailVoiceFrames < 6) { tailChunks = []; tailVoiceFrames = 0; return; }
                 const merged = tailChunks.concat(chunks)
                     .sort((a, b) => (a.seq - b.seq) || (a.ts - b.ts))
-                    .slice(-300);
+                    .slice(-TAIL_MAX_CHUNKS);
                 chunks = merged;
-                voiceFrames = Math.max(voiceFrames, tailVoiceFrames);
+                voiceFrames = Math.max(voiceFrames, Math.min(TAIL_MAX_CHUNKS, tailVoiceFrames));
                 tailChunks = [];
                 tailVoiceFrames = 0;
                 lastVoiceAt = Date.now();
@@ -293,10 +295,12 @@ const attachWebSocket = (server) => {
             try {
                 dbg("turn " + reason + " chunks=" + pcm.length + " frames=" + mediaFrames);
                 const sttStartedAt = Date.now();
-                const text = await telnyx.transcribeGemini(pcm);
+                const text = await telnyx.transcribeGemini(pcm, sampleRate);
                 const sttMs = Date.now() - sttStartedAt;
                 if (text) {
-                    dbg("stt " + sttMs + "ms: " + text);
+                    // Never persist raw customer speech in streamDebug (it is
+                    // returned by /api/calls). Keep timing + length only.
+                    dbg("stt " + sttMs + "ms chars=" + text.length);
                     await controller.processTurn(text, ctx);
                 } else {
                     dbg("stt empty " + sttMs + "ms");
@@ -310,8 +314,8 @@ const attachWebSocket = (server) => {
                 if (ended || controller.isEnded(ctx)) { resetTurnState(); return; }
                 // Anything captured during STT/LLM/TTS belongs to the next turn.
                 if (controller.isSpeaking(ctx)) {
-                    tailChunks = chunks.concat(tailChunks).slice(-180);
-                    tailVoiceFrames += voiceFrames;
+                    tailChunks = chunks.concat(tailChunks).slice(-TAIL_MAX_CHUNKS);
+                    tailVoiceFrames = Math.min(TAIL_MAX_CHUNKS, tailVoiceFrames + voiceFrames);
                     chunks = [];
                     voiceFrames = 0;
                     pendingFlush = false;
@@ -386,6 +390,8 @@ const attachWebSocket = (server) => {
                 const mf = event.start && event.start.media_format;
                 if (mf && mf.encoding) {
                     codec = String(mf.encoding).toLowerCase();
+                    const rate = Number(mf.sample_rate);
+                    if (Number.isFinite(rate) && rate >= 8000 && rate <= 48000) sampleRate = rate;
                     dbg("media_format encoding=" + mf.encoding + " rate=" + (mf.sample_rate || "") + " ch=" + (mf.channels || ""));
                 } else {
                     dbg("event " + evt + " keys=" + Object.keys(event).join(","));
@@ -522,8 +528,10 @@ const attachWebSocket = (server) => {
         ws.on("close", async (code) => {
             console.log("Telnyx media-stream socket closed", code, "stream=", streamId || "");
             dbg("socket closed code=" + code + " frames=" + mediaFrames);
-            await flushTurn("close").catch(() => {});
+            // Mark ended BEFORE flushing so a hangup webhook that already
+            // cleared activeCalls cannot trigger a stale post-hangup turn.
             ended = true;
+            await flushTurn("close").catch(() => {});
             resetTurnState();
 
             // Fallback: if Telnyx native recording never arrived, save the
@@ -532,7 +540,7 @@ const attachWebSocket = (server) => {
                 if (ctx && ctx.callId && ctx.userId && recordChunks.length) {
                     const call = await Call.findById(ctx.callId).select("hasRecording").lean();
                     if (call && !call.hasRecording) {
-                        const wavBase64 = telnyx.buildWavBase64(recordChunks);
+                        const wavBase64 = telnyx.buildWavBase64(recordChunks, sampleRate);
                         await recordingService.saveRecordingBuffer({
                             callId: ctx.callId,
                             userId: ctx.userId,

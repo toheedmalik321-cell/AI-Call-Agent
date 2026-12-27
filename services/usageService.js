@@ -35,13 +35,13 @@ const ensureUsageDoc = async (userId, user, bounds) => {
             $match: {
                 user: new mongoose.Types.ObjectId(userId),
                 answeredAt: { $gte: bounds.start, $lt: bounds.end },
-                duration: { $gt: 0 }
+                $expr: { $gt: [{ $ifNull: ["$billedSeconds", "$duration"] }, 0] }
             }
         },
         {
             $group: {
                 _id: null,
-                seconds: { $sum: "$duration" },
+                seconds: { $sum: { $ifNull: ["$billedSeconds", "$duration"] } },
                 calls: { $sum: 1 },
                 callIds: { $push: "$_id" }
             }

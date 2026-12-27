@@ -39,10 +39,11 @@ const formatE164 = (raw) => {
 // Send the order / appointment details by Telnyx SMS.
 const sendSms = (to, text) => {
     const destination = formatE164(to);
+    const sender = formatE164(process.env.TELNYX_PHONE_NUMBER);
     const body = String(text || "").trim().slice(0, 450);
-    if (!destination || !body) return Promise.reject(new Error("Invalid SMS destination or empty body"));
+    if (!destination || !sender || !body) return Promise.reject(new Error("Invalid SMS destination, sender or empty body"));
     return api("POST", "/messages", {
-        from: process.env.TELNYX_PHONE_NUMBER.replace(/[\s\-()]/g, ""),
+        from: sender,
         to: destination,
         text: body
     });
@@ -92,15 +93,30 @@ const verifyMediaStreamToken = (streamId, token) => {
     return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
+const API_TIMEOUT_MS = 12000;
+
 const api = async (method, path, body) => {
-    const res = await fetch(API_BASE + path, {
-        method,
-        headers: {
-            Authorization: "Bearer " + getApiKey(),
-            "Content-Type": "application/json"
-        },
-        body: body ? JSON.stringify(body) : undefined
-    });
+    let res;
+    try {
+        res = await fetch(API_BASE + path, {
+            method,
+            headers: {
+                Authorization: "Bearer " + getApiKey(),
+                "Content-Type": "application/json"
+            },
+            body: body ? JSON.stringify(body) : undefined,
+            signal: AbortSignal.timeout(API_TIMEOUT_MS)
+        });
+    } catch (err) {
+        const timeout = err && (err.name === "TimeoutError" || err.name === "AbortError");
+        const wrapped = new Error(
+            timeout
+                ? `Telnyx API timed out after ${API_TIMEOUT_MS}ms (${method} ${path})`
+                : `Telnyx API request failed (${method} ${path}): ${err.message}`
+        );
+        wrapped.status = timeout ? 504 : 0;
+        throw wrapped;
+    }
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
         const first = json && json.errors && json.errors[0];
@@ -131,11 +147,16 @@ const makeOutboundCall = async ({ to, from, userId, callId, agentId, previewVoic
         state.voice = previewVoice;
     }
     const clientState = Buffer.from(JSON.stringify(state), "utf8").toString("base64");
+    const normalizedTo = formatE164(to);
+    const normalizedFrom = formatE164(from);
+    if (!normalizedTo || !normalizedFrom) {
+        throw new Error("Telnyx requires E.164 'to' and 'from' numbers (e.g. +923001234567)");
+    }
 
     const body = {
         connection_id: getConnectionId(),
-        to,
-        from,
+        to: normalizedTo,
+        from: normalizedFrom,
         client_state: clientState,
         // We return a small JSON array so the call starts even before events
         webhook_url: getBaseUrl() + "/telnyx/incoming",
@@ -271,21 +292,18 @@ const VALID_KOKORO_VOICES = new Set([
     "Telnyx.KokoroTTS.pm_santa"
 ]);
 
-// Default voice when none is saved or recognized.
-const DEFAULT_VOICE = VOICE_STYLE.female;
-
 // Resolve any saved voice value to a real, hosted Telnyx voice ID.
 const resolveVoice = (voice) => {
-    const raw = String(voice || "").trim();
-    if (!raw) return DEFAULT_VOICE;
+    const raw = String(voice || process.env.TELNYX_TTS_VOICE || "").trim();
+    if (!raw) return VOICE_STYLE.female;
     const lower = raw.toLowerCase();
     if (VOICE_MAP[lower]) return VOICE_MAP[lower];
-    if (INVALID_VOICE_IDS.has(lower)) return DEFAULT_VOICE;
+    if (INVALID_VOICE_IDS.has(lower)) return VOICE_STYLE.female;
     if (VALID_KOKORO_VOICES.has(raw)) return raw;
     if (VALID_HOSTED_VOICE_RE.test(raw)) return raw;
     // Old provider IDs (Polly/NaturalHD/etc.): keep the intended gender.
     if (/matthew|male|nolan|graham|kurt|am_/i.test(raw)) return VOICE_STYLE.male;
-    return DEFAULT_VOICE;
+    return VOICE_STYLE.female;
 };
 
 // Live catalog straight from Telnyx: GET /v2/text-to-speech/voices
@@ -350,6 +368,7 @@ const synthesizeSpeech = async (voice, text) => {
     const cached = VOICE_SAMPLE_CACHE.get(key);
     if (cached) return cached;
 
+    const MAX_SAMPLE_BYTES = 3 * 1024 * 1024;
     const res = await fetch(API_BASE + "/text-to-speech/speech", {
         method: "POST",
         headers: {
@@ -360,7 +379,8 @@ const synthesizeSpeech = async (voice, text) => {
             voice: resolved,
             text: payload,
             output_type: "binary_output"
-        })
+        }),
+        signal: AbortSignal.timeout(10000)
     });
 
     if (!res.ok) {
@@ -371,7 +391,14 @@ const synthesizeSpeech = async (voice, text) => {
         throw err;
     }
 
+    const declared = Number(res.headers.get("content-length") || 0);
+    if (declared > MAX_SAMPLE_BYTES) {
+        throw new Error("Voice sample is too large to stream");
+    }
     const buffer = Buffer.from(await res.arrayBuffer());
+    if (buffer.length > MAX_SAMPLE_BYTES) {
+        throw new Error("Voice sample is too large to stream");
+    }
     const result = {
         buffer,
         contentType: res.headers.get("content-type") || "audio/mpeg",
@@ -412,8 +439,7 @@ const sendSpeak = async (callControlId, text, voice) => {
         } catch (err) {
             // 90045 / 409 = a previous TTS action is still in progress. Telnyx
             // rejects overlapping speak commands instead of queueing them; wait
-            // up to ~9s for the previous reply to finish so the AI never
-            // silently loses a reply after turn 2.
+            // up to ~2s (5 x 400ms) for the previous reply to finish.
             const busy =
                 String(err.code) === "90045" ||
                 err.status === 409 ||
@@ -463,11 +489,19 @@ const sendMediaStreamStart = async (callControlId, streamId, wsUrl) => {
     for (const body of attempts) {
         try {
             const result = await api("POST", `/calls/${callControlId}/actions/streaming_start`, body);
-            console.log("Telnyx streaming_start ok:", { callControlId, streamId, body });
+            // Never log `body`: it contains the signed media-stream URL token.
+            console.log("Telnyx streaming_start ok:", {
+                callControlId, streamId,
+                stream_track: body.stream_track,
+                stream_codec: body.stream_codec || "default"
+            });
             return result;
         } catch (err) {
             lastErr = err;
-            console.error("Telnyx streaming_start failed:", err.message, "body=", JSON.stringify(body));
+            console.error("Telnyx streaming_start failed:", err.message, {
+                callControlId, stream_track: body.stream_track,
+                stream_codec: body.stream_codec || "default"
+            });
         }
     }
     throw lastErr || new Error("streaming_start failed");
@@ -545,30 +579,36 @@ const cleanTranscript = (text) => {
 };
 
 // Keep phone-call STT bounded so a slow provider never adds seconds of dead air.
-const withTimeout = (promise, ms, label) =>
-    Promise.race([
-        promise,
-        new Promise((_, reject) =>
-            setTimeout(() => reject(new Error(label + " timed out after " + ms + "ms")), ms)
-        )
+const withTimeout = (promise, ms, label) => {
+    let timer = null;
+    return Promise.race([
+        Promise.resolve(promise).finally(() => { if (timer) clearTimeout(timer); }),
+        new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(label + " timed out after " + ms + "ms")), ms);
+        })
     ]);
+};
 
-// Telnyx streams 8kHz G.711 (narrowband). Most STT models are trained on
-// 16kHz PCM; linear interpolation avoids narrowband resampling artifacts and
-// makes Urdu/Roman Urdu consonants noticeably clearer.
-const resample8kTo16k = (pcm) => {
+// Telnyx usually streams 8kHz G.711 (narrowband). Most STT models are trained
+// on 16kHz PCM; linear interpolation avoids narrowband resampling artifacts and
+// makes Urdu/Roman Urdu consonants noticeably clearer. Works for any input rate.
+const resampleTo16k = (pcm, inputRate = 8000) => {
     const frames = Math.floor(pcm.length / 2);
     if (!frames) return pcm;
-    const out = Buffer.alloc(frames * 4);
-    for (let i = 0; i < frames - 1; i++) {
-        const a = pcm.readInt16LE(i * 2);
-        const b = pcm.readInt16LE((i + 1) * 2);
-        out.writeInt16LE(a, i * 4);
-        out.writeInt16LE(Math.round((a + b) / 2), i * 4 + 2);
+    const rate = Number.isFinite(Number(inputRate)) && Number(inputRate) > 0 ? Number(inputRate) : 8000;
+    if (rate === 16000) return pcm;
+    const ratio = 16000 / rate;
+    const outFrames = Math.max(1, Math.round(frames * ratio));
+    const out = Buffer.alloc(outFrames * 2);
+    for (let i = 0; i < outFrames; i++) {
+        const pos = i / ratio;
+        const lo = Math.min(frames - 1, Math.floor(pos));
+        const hi = Math.min(frames - 1, lo + 1);
+        const frac = pos - lo;
+        const a = pcm.readInt16LE(lo * 2);
+        const b = pcm.readInt16LE(hi * 2);
+        out.writeInt16LE(Math.round(a + (b - a) * frac), i * 2);
     }
-    const last = pcm.readInt16LE((frames - 1) * 2);
-    out.writeInt16LE(last, (frames - 1) * 4);
-    out.writeInt16LE(last, (frames - 1) * 4 + 2);
     return out;
 };
 
@@ -584,7 +624,7 @@ const STT_PROMPT =
 const isGarbledScript = (text) =>
     /[\u0400-\u04FF\u0600-\u06FF\u0900-\u097F]/u.test(String(text || ""));
 
-const transcribeGemini = async (pcmChunks) => {
+const transcribeGemini = async (pcmChunks, inputSampleRate = 8000) => {
     const startedAt = Date.now();
     const rawPcm = Buffer.concat(pcmChunks);
     // Energy gate: a Roman Urdu prompt can make STT hallucinate an example
@@ -592,11 +632,12 @@ const transcribeGemini = async (pcmChunks) => {
     let energySum = 0;
     const samples = Math.floor(rawPcm.length / 2);
     for (let i = 0; i < samples; i++) energySum += Math.abs(rawPcm.readInt16LE(i * 2));
-    if (samples < 160 || energySum / samples < 180) {
+    const minSamples = Math.round(160 * (Number(inputSampleRate) || 8000) / 8000);
+    if (samples < minSamples || energySum / samples < 180) {
         console.log("Transcription: (silent) (energy gate)");
         return "";
     }
-    const pcm16k = resample8kTo16k(rawPcm);
+    const pcm16k = resampleTo16k(rawPcm, inputSampleRate);
     const wavBase64 = buildWavBase64([pcm16k], 16000);
     const wavBuffer = Buffer.from(wavBase64, "base64");
 
@@ -720,7 +761,7 @@ const parseWebhook = (body) => {
 };
 
 module.exports = {
-    DEFAULT_VOICE,
+    DEFAULT_VOICE: VOICE_STYLE.female,
     API_BASE,
     getApiKey,
     getConnectionId,

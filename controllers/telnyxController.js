@@ -20,8 +20,12 @@ const activeCalls = new Map();
 const END_WORDS = [
     "bye", "goodbye", "good bye", "see you", "that's all", "thanks bye",
     "thank you bye", "end call", "end the call", "hang up", "hangup",
-    "close the call"
+    "close the call", "alvida", "khuda hafiz"
 ];
+const END_WORDS_RE = new RegExp(
+    "\\b(" + END_WORDS.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b",
+    "i"
+);
 
 // Opening instruction for an OUTBOUND call we placed to the customer.
 // It travels in the userMessage slot of the compact call prompt, so the AI
@@ -39,9 +43,9 @@ const START_PROMPT = `This is the opening of an outbound phone call we placed to
 // gaps after the agent finishes speaking.
 const estimateSpeakMs = (text) => {
     const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
-    // Telnyx TTS speaks at ~145 wpm (~415ms/word) plus TTS generation and
-    // network delivery. `call.speak.ended` normally clears this earlier; this
-    // is only the fallback when that webhook is delayed.
+    // Short fallback mute (~175 wpm / 340ms per word + 600ms TTS/network).
+    // `call.speak.ended` normally clears this earlier; this only applies when
+    // that webhook is delayed, so keep it tight to protect the ~2.5s gap.
     return Math.min(9000, Math.max(1200, words * 340 + 600));
 };
 
@@ -166,7 +170,15 @@ const startCall = async (req, res) => {
             else to = "+" + to;
         }
         if (!rawTo) to = process.env.MY_PHONE_NUMBER || "";
-        const from = process.env.TELNYX_PHONE_NUMBER;
+        // Telnyx requires E.164 caller ID. Hyphenated/formatted numbers in .env
+        // otherwise fail or misroute POST /v2/calls.
+        const from = telnyx.formatE164(process.env.TELNYX_PHONE_NUMBER);
+        if (!from) {
+            return res.status(400).json({
+                success: false,
+                message: "TELNYX_PHONE_NUMBER must be a valid E.164 number (e.g. +15648887975)"
+            });
+        }
 
         // Pin the agent chosen at dial time so the answer webhook uses the
         // same role/voice even if the user has several agents. A stale or
@@ -387,9 +399,17 @@ const voicePreview = async (req, res) => {
             await User.findByIdAndUpdate(req.user.id, { phone: to }).catch(() => {});
         }
 
+        const from = telnyx.formatE164(process.env.TELNYX_PHONE_NUMBER);
+        if (!from) {
+            return res.status(400).json({
+                success: false,
+                message: "TELNYX_PHONE_NUMBER must be a valid E.164 number (e.g. +15648887975)"
+            });
+        }
+
         const result = await telnyx.makeOutboundCall({
             to,
-            from: process.env.TELNYX_PHONE_NUMBER,
+            from,
             userId: req.user.id,
             callId: "",
             agentId: "",
@@ -571,9 +591,11 @@ const onAnswered = async (evt) => {
         const requestedAgentId =
             (evt.clientState && evt.clientState.agentId) || "";
 
-        // Locate the active agent for this user (or the first active agent).
-        // A malformed client_state must never abort the call: an invalid
-        // ObjectId would otherwise throw a CastError and kill onAnswered.
+        // Locate the active agent for this user. Never fall back to another
+        // tenant's agent when client_state.userId identifies an outbound call —
+        // that would leak their company/knowledge and bill the wrong account.
+        // A global fallback is allowed ONLY for genuine inbound calls (no
+        // userId in client_state), where the called number is shared.
         let agent = null;
         if (userId && mongoose.Types.ObjectId.isValid(userId)) {
             const query = { user: userId, isActive: true };
@@ -581,13 +603,22 @@ const onAnswered = async (evt) => {
                 query._id = requestedAgentId;
             }
             agent = await Agent.findOne(query).catch(() => null);
-            // Stale/deleted pinned agent: fall back to the user's active agent.
+            // Stale/deleted pinned agent: fall back to this user's active agent.
             if (!agent) {
                 agent = await Agent.findOne({ user: userId, isActive: true }).catch(() => null);
             }
-        }
-        if (!agent) {
+        } else if (!userId) {
             agent = await Agent.findOne({ isActive: true });
+            if (agent) {
+                audit.logEvent({
+                    user: agent.user.toString(),
+                    category: "call",
+                    action: "INBOUND_AGENT_FALLBACK",
+                    level: "info",
+                    message: "Inbound call assigned to active agent " + agent._id,
+                    details: { callControlId: evt.callControlId, agentId: agent._id.toString() }
+                });
+            }
         }
 
         if (!agent) {
@@ -608,7 +639,8 @@ const onAnswered = async (evt) => {
             user: agent.user,
             agent: agent._id,
             customerName: "Phone Customer",
-            phoneNumber: evt.to || process.env.TELNYX_PHONE_NUMBER || "",
+            phoneNumber: telnyx.formatE164(evt.to || process.env.TELNYX_PHONE_NUMBER) ||
+                (evt.to || process.env.TELNYX_PHONE_NUMBER || ""),
             provider: "telnyx",
             telnyxCallControlId: evt.callControlId,
             telnyxCallSessionId: evt.callSessionId,
@@ -716,13 +748,48 @@ const onAnswered = async (evt) => {
             } catch (speakErr) {
                 const streamCtx = activeCalls.get(streamId);
                 if (streamCtx) streamCtx.speakingUntil = 0;
-                throw speakErr;
+                console.error("Telnyx outbound opening speak failed:", speakErr.message);
+                audit.logEvent({
+                    user: agent.user.toString(),
+                    call: call._id,
+                    category: "call",
+                    action: "CALL_OPENING_SPEAK_FAILED",
+                    level: "error",
+                    message: "Could not play the outbound opening: " + speakErr.message,
+                    details: { callControlId: evt.callControlId }
+                });
             }
         }
-        await telnyx.sendMediaStreamStart(evt.callControlId, streamId, wsUrl(streamId));
+        try {
+            await telnyx.sendMediaStreamStart(evt.callControlId, streamId, wsUrl(streamId));
+        } catch (streamErr) {
+            console.error("Telnyx media stream start failed:", streamErr.message);
+            audit.logEvent({
+                user: agent.user.toString(),
+                call: call._id,
+                category: "call",
+                action: "CALL_MEDIA_STREAM_FAILED",
+                level: "error",
+                message: "Could not open media stream: " + streamErr.message,
+                details: { callControlId: evt.callControlId }
+            });
+            // Webhook was already acked 200, so Telnyx will not retry. Hang up
+            // instead of leaving an answered call with no STT path.
+            await telnyx.sendHangup(evt.callControlId).catch(() => {});
+        }
 
     } catch (err) {
         console.error("Telnyx onAnswered error:", err.message);
+        audit.logEvent({
+            category: "call",
+            action: "CALL_ANSWER_ERROR",
+            level: "error",
+            message: "Call answer handling failed: " + err.message,
+            details: { callControlId: evt && evt.callControlId }
+        });
+        if (evt && evt.callControlId) {
+            await telnyx.sendHangup(evt.callControlId).catch(() => {});
+        }
     }
 };
 
@@ -742,14 +809,20 @@ const onHangup = async (evt, forcedFailure = false) => {
         for (const [key, value] of activeCalls.entries()) {
             if (value.callControlId === evt.callControlId) {
                 ctx = value;
+                // Prevent the media-stream close handler from running a stale
+                // STT/AI turn after the call has already hung up.
+                value.ended = true;
                 activeCalls.delete(key);
             }
         }
 
         const wasAnswered = Boolean(call && call.answeredAt);
         const endedAt = new Date();
-        const duration = call && call.startedAt
-            ? Math.max(0, Math.round((endedAt.getTime() - new Date(call.startedAt).getTime()) / 1000))
+        // Telnyx bills answered conversation time, not ring time. Use
+        // answeredAt for answered calls; startedAt only for ring duration.
+        const durationBase = wasAnswered ? new Date(call.answeredAt) : (call && call.startedAt);
+        const duration = durationBase
+            ? Math.max(0, Math.round((endedAt.getTime() - new Date(durationBase).getTime()) / 1000))
             : 0;
         const reason = forcedFailure
             ? (describeHangup(evt.hangupCause, false) ||
@@ -764,7 +837,7 @@ const onHangup = async (evt, forcedFailure = false) => {
                     user: userId,
                     agent: null,
                     customerName: "Phone Customer",
-                    phoneNumber: evt.to || "",
+                    phoneNumber: telnyx.formatE164(evt.to) || evt.to || "",
                     provider: "telnyx",
                     telnyxCallControlId: evt.callControlId,
                     status: "failed",
@@ -875,6 +948,13 @@ const onHangup = async (evt, forcedFailure = false) => {
 
     } catch (err) {
         console.error("Telnyx onHangup error:", err.message);
+        audit.logEvent({
+            category: "call",
+            action: "CALL_HANGUP_ERROR",
+            level: "error",
+            message: "Call hangup/billing handling failed: " + err.message,
+            details: { callControlId: evt && evt.callControlId }
+        });
     }
 };
 
@@ -1000,12 +1080,20 @@ const processTurn = async (text, ctx) => {
         if (!call) return;
 
         const previousTranscript = call.transcript || "";
+        // Count clarification phrases only in CUSTOMER lines. Counting the AI's
+        // own "I didn't catch that" lines previously triggered a forced goodbye
+        // after 3 AI clarifications regardless of what the customer said.
+        const customerLines = previousTranscript
+            .split(/\n\s*Customer:\s*\n/i)
+            .slice(1)
+            .map((segment) => segment.split(/\n\s*AI:\s*\n/i)[0])
+            .join("\n");
         const repeatedClarifications = (
-            previousTranscript.match(
+            customerLines.match(
                 /trouble (?:hearing|with the connection)|didn'?t catch|missed that|having a little trouble|might still be a little unclear/gi
             ) || []
         ).length >= 3;
-        const shouldEnd = END_WORDS.some((w) => lower.includes(w)) || repeatedClarifications;
+        const shouldEnd = END_WORDS_RE.test(lower) || repeatedClarifications;
 
         if (shouldEnd) {
             ctx.ended = true;
@@ -1018,7 +1106,8 @@ const processTurn = async (text, ctx) => {
             console.log("Telnyx AI timing (goodbye):", { callId, aiMs: Date.now() - aiStartedAt });
 
             const updatedTranscript = previousTranscript + `\n\nCustomer:\n${text}\n\nAI:\n${goodbye}\n\n`;
-            const duration = Math.round((Date.now() - new Date(call.startedAt).getTime()) / 1000);
+            const durationBase = call.answeredAt ? new Date(call.answeredAt) : new Date(call.startedAt);
+            const duration = Math.max(0, Math.round((Date.now() - durationBase.getTime()) / 1000));
 
             await Call.findByIdAndUpdate(callId, {
                 transcript: updatedTranscript,
@@ -1054,7 +1143,8 @@ const processTurn = async (text, ctx) => {
             const aiMs = Date.now() - aiStartedAt;
 
             const updatedTranscript = previousTranscript + `\n\nCustomer:\n${text}\n\nAI:\n${aiReply}\n\n`;
-            const duration = Math.round((Date.now() - new Date(call.startedAt).getTime()) / 1000);
+            const durationBase = call.answeredAt ? new Date(call.answeredAt) : new Date(call.startedAt);
+            const duration = Math.max(0, Math.round((Date.now() - durationBase.getTime()) / 1000));
 
             await Call.findByIdAndUpdate(callId, {
                 transcript: updatedTranscript,
@@ -1084,6 +1174,13 @@ const processTurn = async (text, ctx) => {
 
     } catch (err) {
         console.error("Telnyx processTurn error:", err.message);
+        audit.logEvent({
+            category: "call",
+            action: "CALL_TURN_ERROR",
+            level: "error",
+            message: "AI turn failed: " + err.message,
+            details: { callControlId: ctx && ctx.callControlId, callId: ctx && ctx.callId }
+        });
     }
 };
 

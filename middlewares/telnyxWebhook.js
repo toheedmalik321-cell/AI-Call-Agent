@@ -18,6 +18,18 @@ const crypto = require("crypto");
 const audit = require("../services/auditService");
 
 const MAX_SKEW_SECONDS = 5 * 60;
+const REPLAY_CACHE_TTL_MS = 10 * 60 * 1000;
+
+// A valid signed event can be re-posted within the 5-minute skew window.
+// Dedupe on (timestamp, raw body digest) so duplicate call.speak.ended events
+// cannot clear the AI speaking guard mid-sentence. Bounded Map, evicted lazily.
+const seenEvents = new Map();
+setInterval(() => {
+    const now = Date.now();
+    for (const [key, at] of seenEvents) {
+        if (now - at > REPLAY_CACHE_TTL_MS) seenEvents.delete(key);
+    }
+}, REPLAY_CACHE_TTL_MS).unref();
 
 // Ed25519 raw (32-byte) public key -> SPKI DER prefix
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
@@ -117,6 +129,19 @@ module.exports = function telnyxWebhook(req, res, next) {
 
     if (!ok) {
         return reject(req, res, "Invalid Telnyx signature", 403, "WEBHOOK_SIGNATURE_INVALID");
+    }
+
+    const digest = crypto.createHash("sha256")
+        .update(timestamp + "|")
+        .update(rawBody)
+        .digest("hex");
+    if (seenEvents.has(digest)) {
+        // Idempotent 200 ack: Telnyx must not retry a duplicate delivery.
+        return res.status(200).json({});
+    }
+    seenEvents.set(digest, Date.now());
+    if (seenEvents.size > 5000) {
+        seenEvents.delete(seenEvents.keys().next().value);
     }
 
     return next();

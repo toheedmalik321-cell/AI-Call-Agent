@@ -54,7 +54,7 @@ const BASE_URL =
 const CONTACT_EMAIL =
     process.env.CONTACT_EMAIL ||
     process.env.BREVO_SENDER_EMAIL ||
-    "toheedmalik321@gmail.com";
+    "support@aicallhub.com";
 
 const escapeHtml = (value) =>
     String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -171,7 +171,10 @@ const ONE_MIN = 60 * 1000;
 app.use("/css", express.static(path.join(__dirname, "AI-CallHub/css"), { maxAge: 15 * ONE_MIN, etag: true }));
 app.use("/js", express.static(path.join(__dirname, "AI-CallHub/js"), { maxAge: 15 * ONE_MIN, etag: true }));
 app.use("/assets", express.static(path.join(__dirname, "AI-CallHub/assets"), { maxAge: 7 * 24 * 3600 * 1000, etag: true }));
-app.use("/libs", express.static(path.join(__dirname, "AI-CallHub/libs"), { maxAge: 15 * ONE_MIN, etag: true }));
+const LIBS_DIR = path.join(__dirname, "AI-CallHub/libs");
+if (fs.existsSync(LIBS_DIR)) {
+    app.use("/libs", express.static(LIBS_DIR, { maxAge: 15 * ONE_MIN, etag: true }));
+}
 
 // ==============================
 // Middleware
@@ -223,7 +226,12 @@ app.use(morgan(":method :safe-path :status :response-time ms"));
 const { apiLimiter, emailLimiter } = require("./middlewares/rateLimiter");
 app.use("/api", apiLimiter);
 app.use("/agent", apiLimiter);
-app.use("/telnyx", apiLimiter);
+// Telnyx sends many signed webhook events (including one call.speak.ended per
+// AI turn) from a handful of IPs. Do not let the browser API bucket drop them.
+app.use("/telnyx", (req, res, next) => {
+    if (req.method === "POST" && req.path === "/incoming") return next();
+    return apiLimiter(req, res, next);
+});
 
 // ==============================
 // Health check (used by Render / uptime monitors)

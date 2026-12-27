@@ -28,7 +28,14 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_CALL_API_KEY
+        sync: false
       - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_CALL_API_KEY
+        sync: false
+      # Public contact address used in website inquiry emails and SEO files
+      - key: CONTACT_EMAIL
         sync: false
       # --- Telnyx real phone calls (set in Render dashboard) ---
       - key: TELNYX_API_KEY
@@ -69,14 +76,27 @@ services:
         sync: false
 
       # --- Painless defaults (can also be overridden in dashboard) ---
+      - key: NODE_ENV
+        value: production
       - key: TELNYX_SMS_ENABLED
         value: "false"
+      - key: TELNYX_TTS_LANGUAGE
+        value: en-US
+      - key: ALLOW_INSECURE_WEBHOOKS
+        value: "false"
+      - key: CORS_ALLOWED_ORIGINS
+        value: ""
       - key: NGROK_URL
         value: ""
+      # Real payments only: mock is automatically disabled in production.
+      # Set to "safepay" (or "stripe") and provide the matching keys above.
       - key: PAYMENT_MODE
-        value: mock
+        value: safepay
+      # Use "sandbox" only with sandbox Safepay keys; "production" for live keys.
       - key: SAFEPAY_ENV
-        value: sandbox
+        value: production
+      # USD keeps checkout amounts aligned with the displayed $9 / $49 prices.
+      # Do NOT switch to PKR until pricePKR in config/plans.js is finalized.
       - key: SAFEPAY_CURRENCY
         value: USD
       - key: PORT

@@ -20,12 +20,18 @@ const createRealtimeSession = async (req, res) => {
         });
 
         // Never return the full server-side session object to the browser.
-        // Only the short-lived client secret is needed to connect.
+        // OpenAI returns client_secret as { value, expires_at }; return the
+        // plain token string so a browser client can use it directly.
+        const secret = session && session.client_secret;
+        const value = typeof secret === "string" ? secret : (secret && secret.value);
+        if (!value) {
+            throw new Error("Realtime session had no client secret");
+        }
         return res.json({
             success: true,
             data: {
-                client_secret: session.client_secret,
-                expires_at: session.expires_at
+                client_secret: value,
+                expires_at: (session && session.expires_at) || (secret && secret.expires_at) || null
             }
         });
     } catch (err) {

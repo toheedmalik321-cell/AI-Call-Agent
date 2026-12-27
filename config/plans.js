@@ -21,7 +21,7 @@ const plans = [
         code: "pro",
         name: "Pro",
         price: 9,
-        // Demo PKR price for the Safepay path. Update before going live.
+        // Used only when SAFEPAY_CURRENCY=PKR. Confirm final PKR pricing before enabling PKR.
         pricePKR: 2500,
         priceLabel: "$9",
         interval: "month",
@@ -38,7 +38,7 @@ const plans = [
         code: "enterprise",
         name: "Enterprise",
         price: 49,
-        // Demo PKR price for the Safepay path. Update before going live.
+        // Used only when SAFEPAY_CURRENCY=PKR. Confirm final PKR pricing before enabling PKR.
         pricePKR: 13500,
         priceLabel: "$49",
         interval: "month",
