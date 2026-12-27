@@ -56,8 +56,6 @@ services:
         sync: false
       - key: EMAIL_USER
         sync: false
-      - key: EMAIL_PASS
-        sync: false
       - key: BREVO_API_KEY
         sync: false
       - key: BREVO_SENDER_EMAIL
@@ -65,8 +63,6 @@ services:
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
-        sync: false
-      - key: STRIPE_PUBLISHABLE_KEY
         sync: false
       - key: SAFEPAY_API_KEY
         sync: false
@@ -82,12 +78,14 @@ services:
         value: "false"
       - key: TELNYX_TTS_LANGUAGE
         value: en-US
+      # Optional hosted Telnyx voice ID; empty uses the built-in Ultra female voice.
+      - key: TELNYX_TTS_VOICE
+        value: ""
       - key: ALLOW_INSECURE_WEBHOOKS
         value: "false"
       - key: CORS_ALLOWED_ORIGINS
         value: ""
-      - key: NGROK_URL
-        value: ""
+      # RENDER=true and RENDER_EXTERNAL_URL are set automatically by Render.
       # Real payments only: mock is automatically disabled in production.
       # Set to "safepay" (or "stripe") and provide the matching keys above.
       - key: PAYMENT_MODE
