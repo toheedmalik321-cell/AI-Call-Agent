@@ -26,6 +26,13 @@ async function loadPlans() {
 
         });
 
+        if (res.status === 401) {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            window.location = "/login";
+            return;
+        }
+
         const data = await res.json();
 
         if (!data.success) {
@@ -239,7 +246,7 @@ async function mockPay() {
     const name = document.getElementById("mockCardName").value.trim();
 
     if (!cardNumber || !expiry || !cvc || !name) {
-        errEl.textContent = "Sab fields fill karo (demo ke liye koi bhi number chalta hai).";
+        errEl.textContent = "Please fill in all fields (any test card number is fine in demo mode).";
         errEl.classList.remove("hidden");
         return;
     }
@@ -306,7 +313,7 @@ document.getElementById("mockOverlay").addEventListener("click", closeMockModal)
 // Card inputs auto-format
 // ==============================
 
-// Card number: space har 4 digits ke baad
+// Format card number with a space every 4 digits
 const cardNumberInput = document.getElementById("mockCardNumber");
 
 if (cardNumberInput) {
@@ -320,7 +327,7 @@ if (cardNumberInput) {
 
 }
 
-// Expiry: auto MM/YY with slash, cursor agle part pe
+// Format expiry as MM/YY
 const expiryInput = document.getElementById("mockCardExpiry");
 
 if (expiryInput) {
@@ -342,7 +349,7 @@ if (expiryInput) {
 
 }
 
-// CVC: sirf 3-4 digits
+// Accept 3-4 digits for CVC
 const cvcInput = document.getElementById("mockCardCvc");
 
 if (cvcInput) {
@@ -362,12 +369,12 @@ if (cvcInput) {
 document.getElementById("manageBtn").addEventListener("click", async () => {
 
     if (paymentMode === "mock") {
-        toast("Demo mode: subscription cancel ke liye 'Cancel' button use karo.");
+        toast("Demo mode: use the Cancel button to downgrade your subscription.");
         return;
     }
 
-    if (paymentMode === "paytabs" || paymentMode === "safepay") {
-        toast("Is gateway ka billing portal nahi hai — cancel ke liye 'Cancel' button use karo.");
+    if (paymentMode === "safepay") {
+        toast("This gateway does not offer a billing portal — use the Cancel button instead.");
         return;
     }
 
@@ -464,11 +471,16 @@ async function handleReturn() {
 
         try {
 
-            await fetch("/api/subscription/status", {
+            const res = await fetch("/api/subscription/status", {
                 headers: { Authorization: "Bearer " + token }
             });
+            const data = await res.json().catch(() => ({}));
 
-            showNotice("Subscription Active! 🎉", "success");
+            if (res.ok && data.success) {
+                showNotice("Subscription Active! 🎉", "success");
+            } else {
+                showNotice(data.message || "Payment received. Syncing your plan may take a moment.", "warn");
+            }
 
         } catch (err) {
             console.log(err);
@@ -483,6 +495,8 @@ async function handleReturn() {
 }
 
 // ==============================
-loadPlans();
-
-handleReturn().then(loadPlans);
+// Load once on page load; handleReturn() only refreshes when returning from checkout.
+(async () => {
+    await handleReturn();
+    await loadPlans();
+})();

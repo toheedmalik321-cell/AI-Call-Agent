@@ -43,10 +43,11 @@
 
     function toggle(open) {
       panel.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-label', open ? 'Close chat' : 'Open chat');
+      if (open) panel.querySelector('#lcName').focus();
     }
     btn.addEventListener('click', function () { toggle(panel.classList.contains('hidden')); });
     close.addEventListener('click', function () { toggle(false); });
-    btn.addEventListener('click', function () { panel.querySelector('#lcName').focus(); });
 
     var form = document.getElementById('landingChatForm');
     var status = document.getElementById('lcStatus');

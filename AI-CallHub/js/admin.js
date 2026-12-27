@@ -214,7 +214,7 @@ $("usersBody").addEventListener("click", async (e) => {
             await updateUser(id, { isVerified: !currentlyVerified });
         } else if (action === "suspend") {
             const currentlySuspended = btn.textContent.trim() === "Activate";
-            if (!currentlySuspended && !window.confirm("Suspend " + email + "? Their sessions will stop working immediately.")) {
+            if (!currentlySuspended && !(await confirmDialog("Suspend " + email + "? Their sessions will stop working immediately."))) {
                 return;
             }
             await updateUser(id, { isSuspended: !currentlySuspended });
@@ -222,7 +222,7 @@ $("usersBody").addEventListener("click", async (e) => {
             const currentlyAdmin = btn.textContent.trim() === "Revoke Admin";
             await updateUser(id, { isAdmin: !currentlyAdmin });
         } else if (action === "delete") {
-            if (!window.confirm("Permanently delete " + email + " and all of their calls, agents, chats and knowledge?")) {
+            if (!(await confirmDialog("Permanently delete " + email + " and all of their calls, agents, chats and knowledge?"))) {
                 return;
             }
             await api("/api/admin/users/" + encodeURIComponent(id), { method: "DELETE" });
@@ -338,12 +338,7 @@ $("refreshBtn").addEventListener("click", async () => {
     }
 });
 
-$("logoutBtn")?.addEventListener("click", () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    fetch("/api/logout", { method: "POST" }).catch(() => {});
-    window.location = "/login";
-});
+// logoutBtn is handled centrally by auth.js on every page that includes it.
 
 refreshAll().catch((err) => {
     toast(err.message || "Unable to load admin console", "error");

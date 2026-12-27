@@ -114,6 +114,30 @@
   //   if (ok) { ... }
   // ==============================
 
+  // ==============================
+  // Global 401 guard for authenticated pages.
+  // Any expired/revoked token redirects to /login instead of leaving the user
+  // stranded on a dead dashboard with silent API errors.
+  // ==============================
+
+  var nativeFetch = window.fetch.bind(window);
+  var redirecting = false;
+  window.fetch = function (input, init) {
+    return nativeFetch(input, init).then(function (res) {
+      if (res && res.status === 401 && !redirecting && localStorage.getItem("token")) {
+        var path = window.location.pathname || "";
+        if (path !== "/login" && path !== "/register") {
+          redirecting = true;
+          localStorage.removeItem("token");
+          localStorage.removeItem("user");
+          toast("Session expired. Please log in again.", "error");
+          setTimeout(function () { window.location = "/login"; }, 900);
+        }
+      }
+      return res;
+    });
+  };
+
   window.confirmDialog = function confirmDialog(message) {
     return new Promise(function (resolve) {
       var overlay = document.createElement("div");

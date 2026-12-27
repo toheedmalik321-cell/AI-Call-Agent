@@ -8,7 +8,7 @@
   'use strict';
 
   var prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var isTouch = window.matchMedia('(hover: none)').matches || 'ontouchstart' in window;
+  var isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
   /* ======================== SCROLL PROGRESS BEAM ======================== */
 

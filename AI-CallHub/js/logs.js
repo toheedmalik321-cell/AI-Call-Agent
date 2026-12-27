@@ -14,24 +14,28 @@ const $ = (id) => document.getElementById(id);
 const esc = (value) => window.escapeHtml(value);
 const num = (value) => Number(value || 0).toLocaleString();
 
-const tokenIsAdmin = () => {
+// Admin controls must follow the server's current DB role, not a stale JWT
+// claim that can remain after an admin is revoked. The admin middleware
+// returns 403 for non-admins, so use that authoritative check once on load.
+let isAdmin = false;
+
+const verifyAdmin = async () => {
     try {
-        const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-        return payload && payload.isAdmin === true;
+        const res = await fetch("/api/admin/overview", {
+            headers: { Authorization: "Bearer " + token }
+        });
+        isAdmin = res.ok;
     } catch (_) {
-        return false;
+        isAdmin = false;
+    }
+    if (isAdmin) {
+        $("scopeFilter").classList.remove("hidden");
+        $("accountHeader").classList.remove("hidden");
+        $("pruneBtn").classList.remove("hidden");
+        const initialScope = new URLSearchParams(window.location.search).get("scope");
+        if (initialScope === "mine") $("scopeFilter").value = "mine";
     }
 };
-
-const isAdmin = tokenIsAdmin();
-
-if (isAdmin) {
-    $("scopeFilter").classList.remove("hidden");
-    $("accountHeader").classList.remove("hidden");
-    $("pruneBtn").classList.remove("hidden");
-    const initialScope = new URLSearchParams(window.location.search).get("scope");
-    if (initialScope === "mine") $("scopeFilter").value = "mine";
-}
 
 const formatDate = (value) => {
     if (!value) return "—";
@@ -153,7 +157,7 @@ $("refreshBtn").addEventListener("click", () => {
 });
 
 $("pruneBtn").addEventListener("click", async () => {
-    if (!window.confirm("Delete activity log entries older than 90 days? Recent entries stay intact.")) return;
+    if (!(await confirmDialog("Delete activity log entries older than 90 days? Recent entries stay intact."))) return;
     $("pruneBtn").disabled = true;
     try {
         const data = await api("/api/logs", {
@@ -175,11 +179,6 @@ setInterval(() => {
     }
 }, 20000);
 
-$("logoutBtn")?.addEventListener("click", () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    fetch("/api/logout", { method: "POST" }).catch(() => {});
-    window.location = "/login";
-});
+// logoutBtn is handled centrally by auth.js on every page that includes it.
 
-loadLogs().catch((e) => toast(e.message || "Unable to load activity logs", "error"));
+verifyAdmin().then(() => loadLogs()).catch((e) => toast(e.message || "Unable to load activity logs", "error"));

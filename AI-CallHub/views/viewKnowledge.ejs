@@ -4,6 +4,16 @@
 <head>
 
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Review and manage an uploaded knowledge-base document in AI CallHub.">
+<meta name="theme-color" content="#04070c">
+<link rel="canonical" href="https://ai-call-agent-qlee.onrender.com/view-knowledge">
+<meta name="robots" content="noindex, nofollow">
+
+<meta property="og:title" content="View Knowledge — AI CallHub">
+<meta property="og:description" content="Review and manage an uploaded knowledge-base document in AI CallHub.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
 
 <title>View Knowledge</title>
 
@@ -90,6 +100,12 @@ if (!token) {
 }
 
 const id = new URLSearchParams(window.location.search).get("id");
+
+if (!id) {
+    toast("Invalid knowledge document ID", "error");
+    window.location = "/knowledge";
+    throw new Error("Missing knowledge document ID");
+}
 
 fetch("/api/knowledge/" + encodeURIComponent(id || ""), {
 

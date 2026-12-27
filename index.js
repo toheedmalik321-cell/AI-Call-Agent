@@ -349,6 +349,9 @@ app.get("/call-details", (req, res) => {
 app.get("/add-call", (req, res) => {
     res.render("addCall");
 });
+app.get("/edit-call", (req, res) => {
+    res.render("editCall");
+});
 
 // ---------- Chat & Voice ----------
 
