@@ -6,21 +6,50 @@ const { getPlanLimits } = require("../config/plans");
 
 const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
 
+// Calendar-safe UTC month shift: clamping to the target month's last day avoids
+// JS overflow where e.g. Jan 31 + 1 month becomes Mar 3.
+const addMonthsUTC = (date, months) => {
+    const day = date.getUTCDate();
+    const shifted = new Date(Date.UTC(
+        date.getUTCFullYear(),
+        date.getUTCMonth() + months,
+        1,
+        date.getUTCHours(),
+        date.getUTCMinutes(),
+        date.getUTCSeconds(),
+        date.getUTCMilliseconds()
+    ));
+    const lastDay = new Date(Date.UTC(
+        shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, 0
+    )).getUTCDate();
+    shifted.setUTCDate(Math.min(day, lastDay));
+    return shifted;
+};
+
 // Billing period start: aligned to the subscription's currentPeriodEnd when
 // available, otherwise the UTC start of the current calendar month.
 const getPeriodBounds = (user) => {
     const now = new Date();
+    const calendarStart = () =>
+        new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+
     let start;
+    let end;
 
     if (user && user.currentPeriodEnd && new Date(user.currentPeriodEnd) > now) {
-        start = new Date(user.currentPeriodEnd);
-        start.setUTCMonth(start.getUTCMonth() - 1);
+        end = new Date(user.currentPeriodEnd);
+        start = addMonthsUTC(end, -1);
+        // If a stale/far-future renewal date yields a period that has not
+        // started yet, fall back to the current calendar month instead.
+        if (start > now) {
+            start = calendarStart();
+            end = addMonthsUTC(start, 1);
+        }
     } else {
-        start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+        start = calendarStart();
+        end = addMonthsUTC(start, 1);
     }
 
-    const end = new Date(start);
-    end.setUTCMonth(end.getUTCMonth() + 1);
     return { start, end, period: start.toISOString().slice(0, 10) };
 };
 
