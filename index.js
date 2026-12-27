@@ -33,6 +33,7 @@ const realtimeRoutes = require("./routes/realtimeRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const telnyxWebRoutes = require("./routes/telnyxRoutes");
+const { reconcileStaleCalls } = require("./controllers/telnyxController");
 const asteriskRoutes = require("./routes/asteriskRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const logRoutes = require("./routes/logRoutes");
@@ -84,7 +85,9 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     console.warn("⚠️  JWT_SECRET is short/weak. Set a long random value before deploying.");
 }
 
-connectDB();
+connectDB().then(() => reconcileStaleCalls());
+// Reconcile lost-webhook call records and prune orphaned in-memory sessions.
+setInterval(() => reconcileStaleCalls(), 5 * 60 * 1000).unref();
 
 // ==============================
 // View Engine

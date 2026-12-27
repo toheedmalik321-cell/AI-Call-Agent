@@ -15,6 +15,76 @@ const audit = require("../services/auditService");
 
 const activeCalls = new Map();
 
+// Single-instance reconciliation: if a provider webhook is lost or the process
+// restarts mid-call, unanswered attempts can stay "calling" forever. Mark those
+// stale attempts failed after a safe grace window (answered calls can legitimately
+// run longer and are never touched here). Also prune orphaned in-memory contexts.
+const STALE_UNANSWERED_MS = 15 * 60 * 1000;
+const STALE_CONTEXT_MS = 2 * 60 * 60 * 1000;
+
+const reconcileStaleCalls = async () => {
+    try {
+        const cutoff = new Date(Date.now() - STALE_UNANSWERED_MS);
+        const stale = await Call.find({
+            provider: "telnyx",
+            status: { $in: ["pending", "calling"] },
+            answeredAt: null,
+            startedAt: { $lt: cutoff }
+        })
+            .select("_id user phoneNumber telnyxCallControlId")
+            .limit(100)
+            .lean();
+
+        for (const call of stale) {
+            const res = await Call.updateOne(
+                { _id: call._id, status: { $in: ["pending", "calling"] }, answeredAt: null },
+                {
+                    $set: {
+                        status: "failed",
+                        lastEvent: "call.reconciliation",
+                        failureReason:
+                            "The call status could not be confirmed because no answer or hangup event arrived from Telnyx.",
+                        endedAt: new Date()
+                    }
+                }
+            );
+            if (res.modifiedCount) {
+                audit.logEvent({
+                    user: call.user,
+                    call: call._id,
+                    category: "call",
+                    action: "STALE_CALL_RECONCILED",
+                    level: "warn",
+                    message: "Unanswered call attempt marked failed after no provider webhook arrived",
+                    details: {
+                        phoneNumber: call.phoneNumber,
+                        callControlId: call.telnyxCallControlId || ""
+                    }
+                });
+            }
+        }
+
+        const contextIds = [...activeCalls.values()].map((value) => value.callId);
+        const terminal = contextIds.length
+            ? await Call.find({ _id: { $in: contextIds }, status: { $in: ["completed", "failed"] } })
+                .select("_id")
+                .lean()
+            : [];
+        const terminalIds = new Set(terminal.map((doc) => String(doc._id)));
+        const contextCutoff = Date.now() - STALE_CONTEXT_MS;
+
+        for (const [key, value] of activeCalls.entries()) {
+            if (terminalIds.has(String(value.callId)) ||
+                (value.createdAt && value.createdAt < contextCutoff)) {
+                value.ended = true;
+                activeCalls.delete(key);
+            }
+        }
+    } catch (err) {
+        console.error("Telnyx stale-call reconciliation error:", err.message);
+    }
+};
+
 // Avoid generic words like "stop" or "disconnect": customers say things like
 // "call disconnect ho rahi hai" or "stop by the office" and must not be hung up.
 const END_WORDS = [
@@ -710,7 +780,8 @@ const onAnswered = async (evt) => {
             callControlId: evt.callControlId,
             role,
             companyName: agent.companyName,
-            voice
+            voice,
+            createdAt: Date.now()
         });
 
         // Start Telnyx recording BEFORE media streaming. Telnyx rejects
@@ -1186,6 +1257,7 @@ const processTurn = async (text, ctx) => {
 
 module.exports = {
     activeCalls,
+    reconcileStaleCalls,
     isSpeaking,
     isEnded,
     startCall,
