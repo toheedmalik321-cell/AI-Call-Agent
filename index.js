@@ -29,12 +29,10 @@ const agentRoutes = require("./routes/agentRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const knowledgeRoutes = require("./routes/knowledgeRoutes");
 const chatRoutes = require("./routes/chatRoutes");
-const realtimeRoutes = require("./routes/realtimeRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const telnyxWebRoutes = require("./routes/telnyxRoutes");
 const { reconcileStaleCalls } = require("./controllers/telnyxController");
-const asteriskRoutes = require("./routes/asteriskRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const logRoutes = require("./routes/logRoutes");
 
@@ -513,11 +511,9 @@ app.use("/", agentRoutes);
 app.use("/", dashboardRoutes);
 app.use("/", knowledgeRoutes);
 app.use("/", chatRoutes);
-app.use("/", realtimeRoutes);
 app.use("/", profileRoutes);
 app.use("/", subscriptionRoutes);
 app.use("/", telnyxWebRoutes.router);
-app.use("/", asteriskRoutes);
 app.use("/", adminRoutes);
 app.use("/", logRoutes);
 // ==============================
