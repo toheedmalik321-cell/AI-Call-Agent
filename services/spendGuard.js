@@ -226,7 +226,7 @@ const authorizeCall = async ({
     if (callControlId) {
         const existing = await SpendGuard.findOne({
             type: "reservation",
-            kind: "call",
+            kind: { $in: ["call", null] }, // include pre-v2 reservations without `kind`
             callControlId
         }).select("_id maxSeconds ratePerMin estimateUsd").lean();
         if (existing) {
@@ -350,7 +350,7 @@ const releaseByToken = async (token) => {
 const settleByCallControl = async (callControlId, answeredSeconds = 0) => {
     if (!callControlId) return;
     const doc = await SpendGuard.findOneAndUpdate(
-        { type: "reservation", kind: "call", callControlId, settledAt: null },
+        { type: "reservation", kind: { $in: ["call", null] }, callControlId, settledAt: null },
         { $set: { settledAt: new Date() } },
         { returnDocument: "before" }
     ).catch((err) => {
@@ -430,7 +430,7 @@ const enforceDeadlines = async (sendHangupFn) => {
         const now = new Date();
         const due = await SpendGuard.find({
             type: { $in: ["reservation", "deadline"] },
-            kind: "call",
+            kind: { $in: ["call", null] },
             callControlId: { $exists: true, $ne: "" },
             hardHangupAt: { $lte: now },
             hungUpAt: null,
@@ -493,7 +493,7 @@ const verifyUnsettled = async ({
         const recentVerify = new Date(Date.now() - 2 * 60 * 1000);
         const pending = await SpendGuard.find({
             type: "reservation",
-            kind: "call",
+            kind: { $in: ["call", null] },
             settledAt: null,
             callControlId: { $exists: true, $ne: "" },
             createdAt: { $lt: cutoff },
@@ -651,7 +651,7 @@ const settleExpired = async () => {
         const cutoff = new Date(Date.now() - 20 * 60 * 1000);
         const expired = await SpendGuard.find({
             type: "reservation",
-            kind: "call",
+            kind: { $in: ["call", null] },
             settledAt: null,
             callControlId: { $exists: false },
             createdAt: { $lt: cutoff }
