@@ -14,12 +14,10 @@
     <meta property="og:type" content="website">
 <title>Dashboard - AI CallHub</title>
 
-<script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="/css/main.css">
-<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/main.bundle.css?v=6">
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
 
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/js/chart.umd.min.js?v=6"></script>
 
 <style>
     * {
@@ -158,9 +156,13 @@
         }
     }
 </style>
-<link rel="stylesheet" href="/css/app-premium.css?v=2">
-<link rel="stylesheet" href="/css/dashboard-polish.css?v=9">
+<link rel="stylesheet" href="/css/app-premium.css?v=6">
+<link rel="stylesheet" href="/css/dashboard-polish.css?v=6">
 
+    <link rel="stylesheet" href="/css/tailwind.css?v=6">
+    <link rel="preload" href="/assets/fonts/inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/sora-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/fonts-local.css?v=6">
 </head>
 
 <body class="text-white min-h-screen">
@@ -173,7 +175,6 @@
     <filter id="appGrain"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/></filter>
     <rect width="100%" height="100%" filter="url(#appGrain)"/>
 </svg>
-
 
 <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
     <div class="absolute top-0 left-1/4 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl"></div>
@@ -571,10 +572,10 @@
             transition-all duration-300">
 </div>
 
-<script src="/js/toast.js"></script>
-<script src="/js/dashboard.js?v=202612255"></script>
-<script src="/js/recentNumbers.js?v=202612253"></script>
-<script src="/js/app-premium.js?v=2"></script>
+<script src="/js/toast.js?v=6"></script>
+<script src="/js/dashboard.js?v=6"></script>
+<script src="/js/recentNumbers.js?v=6"></script>
+<script src="/js/app-premium.js?v=6"></script>
 
 </body>
 </html>

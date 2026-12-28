@@ -18,7 +18,7 @@ services:
     buildCommand: npm install
     startCommand: node index.js
     autoDeploy: true
-    healthCheckPath: /
+    healthCheckPath: /health
 
     envVars:
       # --- Set these in the Render dashboard (sync:false = you type the value) ---

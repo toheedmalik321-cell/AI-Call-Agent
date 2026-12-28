@@ -108,18 +108,17 @@ app.set("trust proxy", 1); // Render/LB proxied HTTPS
 // Content-Security-Policy with a per-request nonce.
 // Every inline <script> in the EJS views carries nonce="<%= cspNonce %>".
 // With a nonce present, browsers ignore 'unsafe-inline', so an injected
-// <script>...</script> cannot execute. 'unsafe-eval' is still required by the
-// Tailwind Play CDN's runtime compiler (it is removed from our own code, which
-// never uses eval/new Function).
+// <script>...</script> cannot execute. Tailwind is precompiled to static CSS,
+// and fonts/AOS/Chart.js are self-hosted, so no external scripts or eval needed.
 app.use((req, res, next) => {
     const nonce = crypto.randomBytes(16).toString("base64");
     res.locals.cspNonce = nonce;
 
     const csp = [
         "default-src 'self'",
-        `script-src 'self' 'nonce-${nonce}' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com`,
-        "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com",
-        "font-src 'self' data: https://fonts.gstatic.com",
+        `script-src 'self' 'nonce-${nonce}'`,
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self' data:",
         "img-src 'self' data: blob: https:",
         "media-src 'self' blob: https:",
         "worker-src 'self' blob:",
@@ -168,13 +167,18 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 // ==============================
 
 const ONE_MIN = 60 * 1000;
+const ONE_DAY = 24 * 60 * ONE_MIN;
 
-app.use("/css", express.static(path.join(__dirname, "AI-CallHub/css"), { maxAge: 15 * ONE_MIN, etag: true }));
-app.use("/js", express.static(path.join(__dirname, "AI-CallHub/js"), { maxAge: 15 * ONE_MIN, etag: true }));
-app.use("/assets", express.static(path.join(__dirname, "AI-CallHub/assets"), { maxAge: 7 * 24 * 3600 * 1000, etag: true }));
+// Compress text assets (CSS/JS/HTML/JSON) at origin; must run BEFORE static.
+app.use(compression());
+
+// Cache versioned static assets longer; URLs carry ?v= cache-busters on deploy.
+app.use("/css", express.static(path.join(__dirname, "AI-CallHub/css"), { maxAge: 7 * ONE_DAY, etag: true }));
+app.use("/js", express.static(path.join(__dirname, "AI-CallHub/js"), { maxAge: 7 * ONE_DAY, etag: true }));
+app.use("/assets", express.static(path.join(__dirname, "AI-CallHub/assets"), { maxAge: 30 * ONE_DAY, etag: true }));
 const LIBS_DIR = path.join(__dirname, "AI-CallHub/libs");
 if (fs.existsSync(LIBS_DIR)) {
-    app.use("/libs", express.static(LIBS_DIR, { maxAge: 15 * ONE_MIN, etag: true }));
+    app.use("/libs", express.static(LIBS_DIR, { maxAge: 7 * ONE_DAY, etag: true }));
 }
 
 // ==============================
@@ -211,9 +215,6 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 // NoSQL-injection guard (strips $-operators / dotted keys from body/query/params)
 const sanitize = require("./middlewares/sanitize");
 app.use(sanitize);
-
-// gzip every text response (HTML/CSS/JS/JSON/XML)
-app.use(compression());
 
 // Log the path only (never the query string) because recording URLs and
 // password-reset links carry sensitive tokens in the query.

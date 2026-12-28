@@ -1,0 +1,21 @@
+name: Keep Render Service Awake
+
+on:
+  schedule:
+    # Every 5 minutes — prevents Render free-tier spin-down after 15 min idle.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-render-awake
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping health endpoint
+        run: |
+          curl -fsS --max-time 60 -o /dev/null -w "HTTP %{http_code} in %{time_total}s\n" \
+            https://ai-call-agent-qlee.onrender.com/health

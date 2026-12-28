@@ -15,12 +15,8 @@
 
 <title>Agents — AI CallHub</title>
 
-<script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="/css/main.css">
-<link rel="icon" href="/assets/favicon.png">
-
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-      rel="stylesheet">
+<link rel="stylesheet" href="/css/main.bundle.css?v=6">
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
 
 <style>
     * {
@@ -119,9 +115,13 @@
         }
     }
 </style>
-<link rel="stylesheet" href="/css/agents-polish.css">
-<link rel="stylesheet" href="/css/app-premium.css">
+<link rel="stylesheet" href="/css/agents-polish.css?v=6">
+<link rel="stylesheet" href="/css/app-premium.css?v=6">
 
+    <link rel="stylesheet" href="/css/tailwind.css?v=6">
+    <link rel="preload" href="/assets/fonts/inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/sora-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/fonts-local.css?v=6">
 </head>
 
 <body class="text-white min-h-screen">
@@ -134,7 +134,6 @@
     <filter id="appGrain"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/></filter>
     <rect width="100%" height="100%" filter="url(#appGrain)"/>
 </svg>
-
 
 <!-- Background -->
 <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
@@ -317,10 +316,9 @@
 
 </div>
 
-<script src="/js/toast.js"></script>
-<script src="/js/agents.js"></script>
-<script src="/js/app-premium.js"></script>
-
+<script src="/js/toast.js?v=6"></script>
+<script src="/js/agents.js?v=6"></script>
+<script src="/js/app-premium.js?v=6"></script>
 
 </body>
 </html>

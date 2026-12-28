@@ -17,14 +17,11 @@
 
 <title>Add Agent — AI CallHub</title>
 
-<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="/css/main.bundle.css?v=6">
 
-<link rel="stylesheet" href="/css/main.css">
+<link rel="stylesheet" href="/css/addAgent-polish.css?v=6">
 
-<link rel="stylesheet" href="/css/addAgent-polish.css">
-
-
-<link rel="stylesheet" href="/css/app-premium.css"><style>
+<link rel="stylesheet" href="/css/app-premium.css?v=6"><style>
     body {
         font-family: Inter, ui-sans-serif, system-ui, sans-serif;
     }
@@ -104,6 +101,10 @@
     }
 </style>
 
+    <link rel="stylesheet" href="/css/tailwind.css?v=6">
+    <link rel="preload" href="/assets/fonts/inter-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/sora-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/fonts-local.css?v=6">
 </head>
 
 <body class="bg-[#070B17] text-white min-h-screen overflow-x-hidden">
@@ -116,7 +117,6 @@
     <filter id="appGrain"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/></filter>
     <rect width="100%" height="100%" filter="url(#appGrain)"/>
 </svg>
-
 
 <!-- Background -->
 <div class="fixed inset-0 -z-10 overflow-hidden">
@@ -136,7 +136,6 @@
     </div>
 
 </div>
-
 
 <div class="flex flex-col lg:flex-row min-h-screen">
 
@@ -174,7 +173,6 @@
 
         </div>
 
-
         <a href="/agents"
             class="back-btn mt-6 md:mt-0
             inline-flex items-center gap-2
@@ -195,14 +193,12 @@
 
     </div>
 
-
     <!-- Form -->
 
     <form
         id="agentForm"
         autocomplete="off"
         class="glass-card rounded-3xl p-6 md:p-9 space-y-8">
-
 
         <!-- Form Header -->
 
@@ -237,7 +233,6 @@
 
         </div>
 
-
         <!-- Company -->
 
         <div>
@@ -268,7 +263,6 @@
             </p>
 
         </div>
-
 
         <!-- Role -->
 
@@ -311,7 +305,6 @@
             </p>
 
         </div>
-
 
         <!-- Voice -->
 
@@ -401,7 +394,6 @@
 
         </div>
 
-
         <!-- Instructions -->
 
         <div>
@@ -421,7 +413,6 @@
                 </span>
 
             </div>
-
 
             <div class="flex flex-wrap gap-2 mb-3">
 
@@ -459,7 +450,6 @@
                 </button>
 
             </div>
-
 
             <textarea
                 id="instructions"
@@ -499,7 +489,6 @@
 
         </div>
 
-
         <!-- Buttons -->
 
         <div class="pt-2">
@@ -522,7 +511,6 @@
                     🚀 Create AI Agent
 
                 </button>
-
 
                 <a
                     href="/agents"
@@ -547,7 +535,6 @@
 
     </form>
 
-
     <!-- Footer Hint -->
 
     <div class="flex items-center justify-center gap-2 mt-6 text-xs text-slate-600">
@@ -562,21 +549,19 @@
 
 </div>
 
-
 </div>
 
 </div>
 
-<script src="/js/auth.js"></script>
+<script src="/js/auth.js?v=6"></script>
 
-    <script src="/js/toast.js"></script>
-<script src="/js/agent-templates.js?v=202612256"></script>
-<script src="/js/recentNumbers.js?v=202612253"></script>
-<script src="/js/voicePreview.js?v=202612255"></script>
-<script src="/js/addAgent.js?v=202612255"></script>
+    <script src="/js/toast.js?v=6"></script>
+<script src="/js/agent-templates.js?v=6"></script>
+<script src="/js/recentNumbers.js?v=6"></script>
+<script src="/js/voicePreview.js?v=6"></script>
+<script src="/js/addAgent.js?v=6"></script>
 
-
-<script src="/js/app-premium.js"></script>
+<script src="/js/app-premium.js?v=6"></script>
 </body>
 </html>
 

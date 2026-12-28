@@ -243,15 +243,20 @@
       }
     }
 
+    var lastDraw = 0;
     function draw(time) {
-      ctx.clearRect(0, 0, starCanvas.width, starCanvas.height);
-      for (var i = 0; i < stars.length; i++) {
-        var s = stars[i];
-        var twinkle = Math.sin(time * s.speed + s.phase) * 0.35 + 0.65;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(' + s.hue + ',' + (s.alpha * twinkle) + ')';
-        ctx.fill();
+      // ~30fps cap: identical twinkle, half the full-screen canvas repaints.
+      if (time - lastDraw >= 32) {
+        lastDraw = time;
+        ctx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+        for (var i = 0; i < stars.length; i++) {
+          var s = stars[i];
+          var twinkle = Math.sin(time * s.speed + s.phase) * 0.35 + 0.65;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(' + s.hue + ',' + (s.alpha * twinkle) + ')';
+          ctx.fill();
+        }
       }
       animFrame = requestAnimationFrame(draw);
     }
