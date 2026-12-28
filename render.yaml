@@ -83,6 +83,27 @@ services:
         value: ""
       - key: ALLOW_INSECURE_WEBHOOKS
         value: "false"
+      # Hard USD spend guard (persisted in MongoDB; conservative international rate)
+      - key: TELNYX_OUTBOUND_ENABLED
+        value: "true"
+      - key: SPEND_RATE_PK_MOBILE_USD_PER_MIN
+        value: "0.059"
+      - key: SPEND_RATE_INTERNATIONAL_USD_PER_MIN
+        value: "0.059"
+      - key: SPEND_RATE_US_USD_PER_MIN
+        value: "0.015"
+      - key: SPEND_CAP_GLOBAL_DAILY_USD
+        value: "2"
+      - key: SPEND_CAP_GLOBAL_MONTHLY_USD
+        value: "10"
+      - key: SPEND_CAP_USER_DAILY_USD
+        value: "1"
+      - key: SPEND_CAP_USER_MONTHLY_USD
+        value: "5"
+      - key: SPEND_MAX_CALL_SECONDS
+        value: "300"
+      - key: SPEND_PREVIEW_MAX_SECONDS
+        value: "30"
       - key: CORS_ALLOWED_ORIGINS
         value: ""
       # RENDER=true and RENDER_EXTERNAL_URL are set automatically by Render.

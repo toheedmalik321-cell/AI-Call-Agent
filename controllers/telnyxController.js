@@ -6,6 +6,7 @@ const { generateAIResponse, extractCallInsights, normalizeRole } = require("../s
 const telnyx = require("../services/telnyxService");
 const recordingService = require("../services/recordingService");
 const usageService = require("../services/usageService");
+const spendGuard = require("../services/spendGuard");
 const audit = require("../services/auditService");
 
 // ==========================================
@@ -14,6 +15,45 @@ const audit = require("../services/auditService");
 // ==========================================
 
 const activeCalls = new Map();
+
+// Per-call hard duration timers (spend cap). Cleared on hangup; re-armed from
+// call.answered so answered time is bounded even if dial/answer events lag.
+const durationTimers = new Map();
+// Preview dials are not logged in the Call collection, so track their start
+// time here to settle the spend reservation at actual billed duration.
+const previewStarts = new Map();
+
+const clearMaxDuration = (callControlId) => {
+    const timer = durationTimers.get(callControlId);
+    if (timer) {
+        clearTimeout(timer);
+        durationTimers.delete(callControlId);
+    }
+};
+
+const armMaxDuration = (callControlId, seconds, label = "call") => {
+    if (!callControlId || !seconds) return;
+    clearMaxDuration(callControlId);
+    const timer = setTimeout(async () => {
+        durationTimers.delete(callControlId);
+        previewStarts.delete(callControlId);
+        console.warn("[spendGuard] max duration reached:", seconds + "s", callControlId);
+        try {
+            await telnyx.sendHangup(callControlId);
+            await audit.logEvent({
+                category: "billing",
+                action: "CALL_MAX_DURATION_HANGUP",
+                level: "warn",
+                message: `Auto-hung up ${label} after ${seconds}s spend-cap limit`,
+                details: { callControlId, maxSeconds: seconds }
+            });
+        } catch (err) {
+            console.error("[spendGuard] max-duration hangup error:", err.message);
+        }
+    }, seconds * 1000);
+    if (timer.unref) timer.unref();
+    durationTimers.set(callControlId, timer);
+};
 
 // Single-instance reconciliation: if a provider webhook is lost or the process
 // restarts mid-call, unanswered attempts can stay "calling" forever. Mark those
@@ -49,6 +89,11 @@ const reconcileStaleCalls = async () => {
                 }
             );
             if (res.modifiedCount) {
+                // Unanswered attempt was never billed: refund its full reserve.
+                if (call.telnyxCallControlId) {
+                    clearMaxDuration(call.telnyxCallControlId);
+                    await spendGuard.settleByCallControl(call.telnyxCallControlId, 0);
+                }
                 audit.logEvent({
                     user: call.user,
                     call: call._id,
@@ -319,15 +364,50 @@ const startCall = async (req, res) => {
             });
         }
 
-        const result = await telnyx.makeOutboundCall({
-            to,
-            from,
-            userId: req.user.id,
-            callId: "",
-            agentId
-        });
+        // Hard USD cap BEFORE any paid Telnyx request (minute quota alone does
+        // not protect against international +92 termination rates).
+        const guard = await spendGuard.authorizeCall({ userId: req.user.id, to });
+        if (!guard.allowed) {
+            if (guard.code === "OUTBOUND_DISABLED") {
+                await audit.logEvent({
+                    user: req.user.id,
+                    category: "billing",
+                    action: "OUTBOUND_DISABLED",
+                    level: "warn",
+                    message: "Outbound call blocked by kill switch",
+                    details: { to },
+                    ip: audit.getClientIp(req)
+                });
+            }
+            return res.status(402).json({
+                success: false,
+                code: guard.code,
+                message: guard.message,
+                ...(guard.capUsd ? { capUsd: guard.capUsd } : {})
+            });
+        }
+
+        let result;
+        try {
+            result = await telnyx.makeOutboundCall({
+                to,
+                from,
+                userId: req.user.id,
+                callId: "",
+                agentId
+            });
+        } catch (dialErr) {
+            await spendGuard.releaseByToken(guard.token);
+            throw dialErr;
+        }
 
         const callControlId = result.call_control_id || "";
+        if (callControlId) {
+            await spendGuard.attachCallControl(guard.token, callControlId);
+            armMaxDuration(callControlId, guard.maxSeconds, "outbound");
+        } else {
+            await spendGuard.releaseByToken(guard.token);
+        }
         console.log("Telnyx call created:", callControlId);
 
         // Record the attempt right away. Without this, calls that never get
@@ -477,14 +557,36 @@ const voicePreview = async (req, res) => {
             });
         }
 
-        const result = await telnyx.makeOutboundCall({
-            to,
-            from,
-            userId: req.user.id,
-            callId: "",
-            agentId: "",
-            previewVoice: voice
-        });
+        const guard = await spendGuard.authorizeCall({ userId: req.user.id, to, preview: true });
+        if (!guard.allowed) {
+            return res.status(402).json({
+                success: false,
+                code: guard.code,
+                message: guard.message
+            });
+        }
+
+        let result;
+        try {
+            result = await telnyx.makeOutboundCall({
+                to,
+                from,
+                userId: req.user.id,
+                callId: "",
+                agentId: "",
+                previewVoice: voice
+            });
+        } catch (dialErr) {
+            await spendGuard.releaseByToken(guard.token);
+            throw dialErr;
+        }
+        if (result.call_control_id) {
+            await spendGuard.attachCallControl(guard.token, result.call_control_id);
+            previewStarts.set(result.call_control_id, Date.now());
+            armMaxDuration(result.call_control_id, guard.maxSeconds, "preview");
+        } else {
+            await spendGuard.releaseByToken(guard.token);
+        }
 
         console.log("Telnyx voice preview created:", result.call_control_id || "", voice);
         return res.json({
@@ -739,6 +841,9 @@ const onAnswered = async (evt) => {
         }
         if (!call) return;
 
+        // Bound answered time to the USD cap from the moment the call is answered.
+        armMaxDuration(evt.callControlId, spendGuard.config().maxCallSeconds, "answered");
+
         audit.logEvent({
             user: call.user.toString(),
             call: call._id,
@@ -866,8 +971,18 @@ const onAnswered = async (evt) => {
 
 const onHangup = async (evt, forcedFailure = false) => {
     try {
-        // Preview callbacks are not customer calls; never log them as failures.
-        if (evt.clientState && evt.clientState.preview) return;
+        clearMaxDuration(evt.callControlId);
+        // Preview callbacks are not customer calls; never log them as failures,
+        // but still settle their real Telnyx billed seconds against the cap.
+        if (evt.clientState && evt.clientState.preview) {
+            const started = previewStarts.get(evt.callControlId);
+            previewStarts.delete(evt.callControlId);
+            const previewSec = started
+                ? Math.max(0, Math.round((Date.now() - started) / 1000))
+                : 0;
+            await spendGuard.settleByCallControl(evt.callControlId, previewSec);
+            return;
+        }
 
         // Find the call by call-control id and finish any open session
         // Prefer the answered record with the transcript over an empty duplicate.
@@ -895,6 +1010,10 @@ const onHangup = async (evt, forcedFailure = false) => {
         const duration = durationBase
             ? Math.max(0, Math.round((endedAt.getTime() - new Date(durationBase).getTime()) / 1000))
             : 0;
+
+        // Replace the pre-call worst-case reserve with actual answered seconds.
+        await spendGuard.settleByCallControl(evt.callControlId, wasAnswered ? duration : 0);
+
         const reason = forcedFailure
             ? (describeHangup(evt.hangupCause, false) ||
                 "Telnyx could not deliver the call to the customer.")
