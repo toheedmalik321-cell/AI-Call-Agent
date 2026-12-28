@@ -4,7 +4,7 @@ const { WebSocketServer } = require("ws");
 const router = express.Router();
 
 const auth = require("../middlewares/auth");
-const { apiLimiter, callLimiter } = require("../middlewares/rateLimiter");
+const { apiLimiter, callLimiter, rateLimiter } = require("../middlewares/rateLimiter");
 const telnyxWebhook = require("../middlewares/telnyxWebhook");
 const controller = require("../controllers/telnyxController");
 const telnyx = require("../services/telnyxService");
@@ -20,14 +20,23 @@ router.post("/telnyx/start-call", auth, callLimiter, controller.startCall);
 
 router.post("/telnyx/voice-preview", auth, callLimiter, controller.voicePreview);
 
-// Instant in-browser voice sample (no phone call / no call credits)
-router.get("/api/telnyx/voice-sample", auth, apiLimiter, controller.voiceSample);
+// Instant in-browser voice sample (no phone call / no call credits).
+// TTS is a paid Telnyx API, so cap unique synthesis requests per user.
+const voiceSampleLimiter = rateLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: 20,
+    message: "Too many voice samples requested. Please try again later."
+});
+router.get("/api/telnyx/voice-sample", auth, voiceSampleLimiter, controller.voiceSample);
 
 // Live voice catalog from the user's own Telnyx account
 router.get("/api/telnyx/voices", auth, controller.getVoices);
 
 // Browser UI -> live delivery status and reason for recent call attempts
 router.get("/telnyx/call-status", auth, controller.callStatus);
+
+// Read-only spending cap status (global + current user)
+router.get("/api/spend-guard", auth, controller.spendStatus);
 
 // Webhook — Telnyx posts call events here (Ed25519 signature-verified)
 router.post("/telnyx/incoming", telnyxWebhook, controller.webhook);

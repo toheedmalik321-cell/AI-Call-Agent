@@ -464,6 +464,36 @@ const sendHangup = (callControlId) => {
     return api("POST", `/calls/${callControlId}/actions/hangup`, {});
 };
 
+// Read authoritative call state / billed duration from Telnyx so the spend
+// ledger never has to guess whether a webhook was lost or a call is still live.
+const getCallDetails = async (callControlId) => {
+    if (!callControlId || !getApiKey()) return null;
+    try {
+        const json = await api("GET", `/calls/${encodeURIComponent(callControlId)}`);
+        return (json && json.data) || null;
+    } catch (err) {
+        console.error("Telnyx getCallDetails error:", err.message);
+        return null;
+    }
+};
+
+// Extract billed seconds from Telnyx call details when available.
+const getBilledSeconds = (details) => {
+    if (!details) return null;
+    const direct = Number(details.billed_duration ?? details.billed_duration_secs);
+    if (Number.isFinite(direct) && direct > 0) return Math.round(direct);
+    const start = Date.parse(details.start_time || "");
+    const end = Date.parse(details.end_time || "");
+    if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
+        return Math.round((end - start) / 1000);
+    }
+    return null;
+};
+
+const CALL_STATE_ENDED = new Set([
+    "ended", "completed", "failed", "busy", "no-answer", "canceled", "cancelled", "rejected"
+]);
+
 const sendMediaStreamStart = async (callControlId, streamId, wsUrl) => {
     // Telnyx Call Control action is /actions/streaming_start.
     // Request linear PCM so Gemini STT gets clean audio. Fallback to defaults.
@@ -716,6 +746,11 @@ const parseWebhook = (body) => {
     const recordingUrls = payload.recording_urls || payload.public_recording_urls || {};
     const recordingId = payload.recording_id || "";
     const recordingFormat = payload.format || "";
+    const billedDuration = Number(
+        payload.billed_duration ?? payload.billed_duration_secs ?? 0
+    ) || 0;
+    const startTime = payload.start_time || "";
+    const endTime = payload.end_time || "";
 
     // Call Control commands (answer/refer) may still send custom SIP headers.
     // Keep reading them for backward compatibility.
@@ -755,6 +790,9 @@ const parseWebhook = (body) => {
         recordingUrls,
         recordingId,
         recordingFormat,
+        billedDuration,
+        startTime,
+        endTime,
         clientState,
         customHeaders
     };
@@ -777,6 +815,9 @@ module.exports = {
     resolveVoice,
     sendSpeak,
     sendHangup,
+    getCallDetails,
+    getBilledSeconds,
+    CALL_STATE_ENDED,
     startRecording,
     sendMediaStreamStart,
     sendMediaStreamStop,

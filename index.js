@@ -21,6 +21,8 @@ const morgan = require("morgan");
 const compression = require("compression");
 
 const connectDB = require("./config/db");
+const spendGuard = require("./services/spendGuard");
+const telnyxService = require("./services/telnyxService");
 
 const userRoutes = require("./routes/userRoutes");
 const callRoutes = require("./routes/callRoutes");
@@ -83,9 +85,26 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     console.warn("⚠️  JWT_SECRET is short/weak. Set a long random value before deploying.");
 }
 
-connectDB().then(() => reconcileStaleCalls());
+// Persistent spend-cap watchdog: survives restarts/cold starts and verifies
+// active calls against Telnyx's own call state so lost webhooks can never
+// leave a call running past the hard duration or leak the USD reserve.
+const enforceSpendDeadlines = () => spendGuard.enforceDeadlines(telnyxService.sendHangup);
+const verifySpendLedger = () => spendGuard.verifyUnsettled({
+    sendHangupFn: telnyxService.sendHangup,
+    getCallDetailsFn: telnyxService.getCallDetails,
+    getBilledSecondsFn: telnyxService.getBilledSeconds,
+    endedStates: telnyxService.CALL_STATE_ENDED
+});
+
+connectDB().then(() => {
+    reconcileStaleCalls();
+    enforceSpendDeadlines();
+    verifySpendLedger();
+});
 // Reconcile lost-webhook call records and prune orphaned in-memory sessions.
 setInterval(() => reconcileStaleCalls(), 5 * 60 * 1000).unref();
+setInterval(enforceSpendDeadlines, spendGuard.GUARD_SWEEP_MS).unref();
+setInterval(verifySpendLedger, spendGuard.VERIFY_SWEEP_MS).unref();
 
 // ==============================
 // View Engine

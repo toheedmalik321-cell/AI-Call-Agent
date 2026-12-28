@@ -89,9 +89,15 @@ services:
       - key: SPEND_RATE_PK_MOBILE_USD_PER_MIN
         value: "0.059"
       - key: SPEND_RATE_INTERNATIONAL_USD_PER_MIN
-        value: "0.059"
+        value: "0.25"
       - key: SPEND_RATE_US_USD_PER_MIN
         value: "0.015"
+      - key: SPEND_RATE_INBOUND_USD_PER_MIN
+        value: "0.059"
+      - key: SPEND_RATE_SAFETY_MULTIPLIER
+        value: "1.25"
+      - key: SPEND_ALLOWED_PREFIXES
+        value: "+92,+1"
       - key: SPEND_CAP_GLOBAL_DAILY_USD
         value: "2"
       - key: SPEND_CAP_GLOBAL_MONTHLY_USD
@@ -100,6 +106,12 @@ services:
         value: "1"
       - key: SPEND_CAP_USER_MONTHLY_USD
         value: "5"
+      - key: SPEND_CAP_SMS_DAILY_USD
+        value: "0.5"
+      - key: SPEND_SMS_RESERVE_USD
+        value: "0.05"
+      - key: SPEND_SMS_COST_USD
+        value: "0.02"
       - key: SPEND_MAX_CALL_SECONDS
         value: "300"
       - key: SPEND_PREVIEW_MAX_SECONDS

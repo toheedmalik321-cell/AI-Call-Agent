@@ -97,6 +97,13 @@ const callSchema = new mongoose.Schema(
         default: "telnyx" // "telnyx" | "asterisk"
     },
 
+    // "outbound" (we dialed the customer) vs "inbound" (customer dialed our DID)
+    direction: {
+        type: String,
+        enum: ["outbound", "inbound"],
+        default: "outbound"
+    },
+
     telnyxCallControlId: {
         type: String,
         default: ""

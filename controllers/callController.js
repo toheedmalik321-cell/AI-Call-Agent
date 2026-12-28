@@ -29,6 +29,15 @@ const createCall = async (req, res) => {
             });
         }
 
+        // Paid AI generation: cap prompt size so a 1MB request cannot burn
+        // unbounded Gemini/OpenAI tokens.
+        if (customerMessage.toString().length > 4000) {
+            return res.status(400).json({
+                success: false,
+                message: "Customer message is too long (max 4000 characters)"
+            });
+        }
+
         if (!phoneNumber || !phoneNumber.toString().trim()) {
             return res.status(400).json({
                 success: false,

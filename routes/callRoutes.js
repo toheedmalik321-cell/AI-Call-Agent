@@ -3,6 +3,7 @@ const router = express.Router();
 
 const auth = require("../middlewares/auth");
 const validateObjectId = require("../middlewares/validateObjectId");
+const { aiLimiter } = require("../middlewares/rateLimiter");
 
 const {
   createCall,
@@ -19,7 +20,7 @@ const {
 // Existing Call Routes
 // ================================
 router.delete("/api/calls", auth, deleteAllCalls);
-router.post("/api/calls", auth, createCall);
+router.post("/api/calls", auth, aiLimiter, createCall);
 
 router.get("/api/calls", auth, getCalls);
 
