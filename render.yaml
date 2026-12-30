@@ -99,13 +99,13 @@ services:
       - key: SPEND_ALLOWED_PREFIXES
         value: "+92,+1"
       - key: SPEND_CAP_GLOBAL_DAILY_USD
-        value: "2"
+        value: "999"
       - key: SPEND_CAP_GLOBAL_MONTHLY_USD
-        value: "10"
+        value: "999"
       - key: SPEND_CAP_USER_DAILY_USD
-        value: "1"
+        value: "999"
       - key: SPEND_CAP_USER_MONTHLY_USD
-        value: "5"
+        value: "999"
       - key: SPEND_CAP_SMS_DAILY_USD
         value: "0.5"
       - key: SPEND_SMS_RESERVE_USD

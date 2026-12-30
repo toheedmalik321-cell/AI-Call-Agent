@@ -23,6 +23,8 @@ const cleanup = async () => {
 
 const setTestEnv = () => {
     process.env.TELNYX_OUTBOUND_ENABLED = "true";
+    // Tests explicitly exercise cap enforcement; production default is uncapped.
+    process.env.SPEND_ENFORCE_USD_CAPS = "true";
     process.env.SPEND_CAP_GLOBAL_DAILY_USD = "0.50";
     process.env.SPEND_CAP_GLOBAL_MONTHLY_USD = "2";
     process.env.SPEND_CAP_USER_DAILY_USD = "0.50";
@@ -95,7 +97,9 @@ const setTestEnv = () => {
     // 6. Overrun beyond reserve is NOT clamped and trips the persistent kill switch
     await guard.clearKillSwitch();
     process.env.SPEND_CAP_GLOBAL_DAILY_USD = "5";
+    process.env.SPEND_CAP_GLOBAL_MONTHLY_USD = "5";
     process.env.SPEND_CAP_USER_DAILY_USD = "5";
+    process.env.SPEND_CAP_USER_MONTHLY_USD = "5";
     const over = await guard.authorizeCall({ userId: TEST_UID, to: "+923001234567", keyPrefix: prefix });
     assert.strictEqual(over.allowed, true);
     await guard.attachCallControl(over.token, "test-cc-overrun", { userId: TEST_UID, maxSeconds: 300 });

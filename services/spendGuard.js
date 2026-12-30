@@ -33,10 +33,18 @@ const numEnv = (name, fallback, min = 0) => {
 
 const config = () => ({
     enabled: String(process.env.TELNYX_OUTBOUND_ENABLED || "true").toLowerCase() !== "false",
-    globalDaily: numEnv("SPEND_CAP_GLOBAL_DAILY_USD", 2),
-    globalMonthly: numEnv("SPEND_CAP_GLOBAL_MONTHLY_USD", 10),
-    userDaily: numEnv("SPEND_CAP_USER_DAILY_USD", 1),
-    userMonthly: numEnv("SPEND_CAP_USER_MONTHLY_USD", 5),
+    // Display mode (per owner request): daily/monthly USD caps removed by default.
+    // Safety still enforced: destination allowlist, per-call 300s hard max,
+    // Telnyx CDR reconciliation, and automatic kill switch on overrun/hangup failure.
+    // Set SPEND_ENFORCE_USD_CAPS=true to re-enable USD caps (used by tests / future).
+    globalDaily: String(process.env.SPEND_ENFORCE_USD_CAPS || "false").toLowerCase() === "true"
+        ? numEnv("SPEND_CAP_GLOBAL_DAILY_USD", 999999) : 999999,
+    globalMonthly: String(process.env.SPEND_ENFORCE_USD_CAPS || "false").toLowerCase() === "true"
+        ? numEnv("SPEND_CAP_GLOBAL_MONTHLY_USD", 999999) : 999999,
+    userDaily: String(process.env.SPEND_ENFORCE_USD_CAPS || "false").toLowerCase() === "true"
+        ? numEnv("SPEND_CAP_USER_DAILY_USD", 999999) : 999999,
+    userMonthly: String(process.env.SPEND_ENFORCE_USD_CAPS || "false").toLowerCase() === "true"
+        ? numEnv("SPEND_CAP_USER_MONTHLY_USD", 999999) : 999999,
     // Rate floors: an accidental "0" or the misleading $0.002 CDR rate must
     // never disable the reserve.
     pkRate: numEnv("SPEND_RATE_PK_MOBILE_USD_PER_MIN", 0.059, 0.02),
